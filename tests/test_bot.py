@@ -1,0 +1,265 @@
+"""Ամբողջական սցենարների թեստեր՝ կեղծ Telegram API-ով (ցանց չի օգտագործվում).
+
+Գործարկում.  python -m pytest -q
+"""
+import asyncio
+import json
+import os
+
+os.environ.setdefault("BOT_TOKEN", "TEST:TOKEN")
+os.environ.setdefault("ADMIN_IDS", "1")
+os.environ.setdefault("PUBLIC_URL", "https://bot.example.com")
+
+import pytest  # noqa: E402
+
+from app import categories as cats  # noqa: E402
+from app import db, tg  # noqa: E402
+from app.handlers import broadcast, core  # noqa: E402
+from app.handlers.admin_tools import import_csv  # noqa: E402
+
+ADMIN, ALICE, BOB = 1, 5, 7
+
+
+class FakeTG:
+    def __init__(self):
+        self.calls = []
+
+    async def call(self, method, **p):
+        self.calls.append((method, p))
+        if method == "getMe":
+            return {"ok": True, "result": {"username": "OnePageAm_Bot"}}
+        return {"ok": True, "result": {"message_id": 100}}
+
+    def sent(self, chat_id=None, method=None):
+        return [p for m, p in self.calls
+                if m != "answerCallbackQuery" and (method is None or m == method)
+                and (chat_id is None or str(p.get("chat_id")) == str(chat_id))]
+
+    def last_text(self, chat_id):
+        for m, p in reversed(self.calls):
+            if str(p.get("chat_id")) == str(chat_id) and (p.get("text") or p.get("caption") or (p.get("media") or {}).get("caption")):
+                return p.get("text") or p.get("caption") or p["media"]["caption"]
+        return ""
+
+    def last_kb(self, chat_id):
+        for m, p in reversed(self.calls):
+            if str(p.get("chat_id")) == str(chat_id) and p.get("reply_markup"):
+                return p["reply_markup"]
+        return {}
+
+
+@pytest.fixture()
+def fake(monkeypatch):
+    db.init(":memory:")
+    cats.load_initial()
+    f = FakeTG()
+    monkeypatch.setattr(tg, "call", f.call)
+    return f
+
+
+_uid = [0]
+
+
+def msg(uid, text="", **extra):
+    _uid[0] += 1
+    m = {"message_id": _uid[0], "chat": {"id": uid, "type": "private"},
+         "from": {"id": uid, "first_name": f"U{uid}", "username": f"user{uid}"}, "text": text}
+    m.update(extra)
+    asyncio.run(core.process_update({"update_id": _uid[0], "message": m}))
+
+
+def cb(uid, data, photo=False):
+    _uid[0] += 1
+    message = {"message_id": 50, "chat": {"id": uid}}
+    if photo:
+        message["photo"] = [{"file_id": "x"}]
+
+    async def go():
+        await core.process_update({"update_id": _uid[0], "callback_query": {
+            "id": "q", "data": data, "from": {"id": uid, "first_name": f"U{uid}"}, "message": message}})
+        await asyncio.sleep(0)  # answerCallbackQuery task
+    asyncio.run(go())
+
+
+def buttons(kb):
+    return [b.get("callback_data") or b.get("text") for row in kb.get("inline_keyboard", []) for b in row]
+
+
+def create_ad(uid, title="iPhone 13 Pro", cat="phones", photo=True):
+    msg(uid, "➕ Տեղադրել հայտարարություն")
+    if db.get_user(uid)["seller_type"] == "":
+        cb(uid, "pt:shop:newad")
+        msg(uid, "@techshop")
+    cb(uid, "nt:sell")
+    cb(uid, f"nc:{cat}")
+    cb(uid, "nd:used")
+    msg(uid, title)
+    msg(uid, "Լավ վիճակում, 128GB")
+    msg(uid, "420 000 ֏")
+    msg(uid, "Երևան")
+    if photo:
+        msg(uid, "", photo=[{"file_id": "S", "width": 90}, {"file_id": "M", "width": 320}, {"file_id": "L", "width": 1280}])
+    else:
+        msg(uid, "⏭ Բաց թողնել")
+    cb(uid, "publish")
+    return db.q("SELECT * FROM ads WHERE user_id=? ORDER BY rowid DESC LIMIT 1", uid)[0]
+
+
+def test_new_ad_moderation_and_browse(fake):
+    msg(ALICE, "/start")
+    assert "Բարի գալուստ" in fake.last_text(ALICE)
+    ad = create_ad(ALICE)
+    assert ad["status"] == "pending" and ad["photo"] == "L" and ad["thumb"] == "M"
+    assert ad["seller_type"] == "shop" and ad["shop"] == "@techshop" and ad["condition"] == "used"
+    assert any("մոդերացիայի" in (p.get("text") or "") for p in fake.sent(ADMIN))
+    cb(ADMIN, f"mok:{ad['id']}")
+    assert db.get_ad(ad["id"])["status"] == "active"
+    assert "հաստատվել" in fake.last_text(ALICE)
+
+    # դիտում՝ բաժիններ քանակներով, ապա քարտ
+    msg(BOB, "🛍 Ապրանքներ")
+    kb = fake.last_kb(BOB)
+    assert any("(1)" in b["text"] for row in kb["inline_keyboard"] for b in row if b.get("callback_data") == "bc:phones")
+    assert kb["inline_keyboard"][0][0].get("web_app")  # Mini App կոճակ
+    cb(BOB, "bc:phones")
+    cb(BOB, "bt:phones:sell")
+    assert "iPhone 13 Pro" in fake.last_text(BOB)
+    assert f"ct:{ad['id']}" in buttons(fake.last_kb(BOB))
+
+    # կապ վաճառողի հետ և պատասխան
+    cb(BOB, f"ct:{ad['id']}")
+    msg(BOB, "Բարև, դեռ վաճառվու՞մ է")
+    assert "Նոր հաղորդագրություն" in fake.last_text(ALICE)
+    cb(ALICE, f"rp:{BOB}:{ad['id']}")
+    msg(ALICE, "Այո")
+    assert "Պատասխան" in fake.last_text(BOB)
+
+
+def test_subcategories_search_and_list(fake):
+    msg(ADMIN, "/start")
+    create_ad(ADMIN, "Հյուրատուն Դիլիջանում", "sport_hotels", photo=False)
+    create_ad(ADMIN, "Samsung S23", "phones", photo=False)
+    assert all(a["status"] == "active" for a in db.active_ads())  # ադմինը՝ առանց մոդերացիայի
+    cb(BOB, "bc:sport")
+    assert "bcx:sport" in buttons(fake.last_kb(BOB))
+    cb(BOB, "bcx:sport")
+    cb(BOB, "bt:sport:all")
+    assert "Դիլիջան" in fake.last_text(BOB)
+    msg(BOB, "/search samsung")
+    assert "Samsung" in fake.last_text(BOB)
+    cb(BOB, "cl:s:0")
+    assert "1 ապրանք" in fake.last_text(BOB)
+
+
+def test_edit_sold_and_owner_checks(fake):
+    ad = create_ad(ADMIN, "Ականջօղ", "jewelry", photo=False)
+    cb(ADMIN, f"ef:{ad['id']}:price")
+    msg(ADMIN, "9000 ֏")
+    assert db.get_ad(ad["id"])["price"] == "9000 ֏"
+    cb(BOB, f"sold:{ad['id']}")  # ուրիշի հայտարարություն
+    assert db.get_ad(ad["id"])["status"] == "active"
+    cb(ADMIN, f"sold:{ad['id']}")
+    assert db.get_ad(ad["id"])["status"] == "closed"
+
+
+def test_referral_points_and_ban(fake):
+    msg(ALICE, "/start")
+    msg(BOB, f"/start r{ALICE}")      # նոր օգտատեր՝ +10
+    msg(BOB, f"/start r{ALICE}")      # կրկնակի՝ չի հաշվվում
+    msg(ALICE, f"/start r{ALICE}")    # ինքն իրեն՝ չի հաշվվում
+    u = db.get_user(ALICE)
+    assert u["points"] == 10 and u["invites"] == 1
+    cb(ADMIN, f"apd:{ALICE}")
+    msg(ADMIN, "3")
+    msg(ADMIN, "Կեղծ հաշիվ")
+    assert db.get_user(ALICE)["points"] == 7
+    assert "հանվել է <b>3</b>" in fake.last_text(ALICE)
+
+    msg(ADMIN, f"/ban {BOB} Սպամ")
+    assert db.is_banned(BOB)
+    n = len(fake.sent(BOB))
+    msg(BOB, "🛍 Ապրանքներ")
+    assert len(fake.sent(BOB)) == n  # ծանուցումը արդեն ստացել է, այլևս չի պատասխանում
+    msg(ADMIN, f"/unban {BOB}")
+    assert not db.is_banned(BOB)
+
+
+def test_broadcast(fake):
+    for u in (ALICE, BOB, ADMIN):
+        msg(u, "/start")
+    cb(ADMIN, "bca")
+    msg(ADMIN, "Բարև բոլորին")
+
+    async def go():
+        await core.process_update({"update_id": 999, "callback_query": {
+            "id": "q", "data": "bcgo", "from": {"id": ADMIN, "first_name": "A"},
+            "message": {"message_id": 50, "chat": {"id": ADMIN}}}})
+        for _ in range(200):  # սպասել, մինչև ուղարկումն ավարտվի
+            if broadcast.JOB is None:
+                return
+            await asyncio.sleep(0.02)
+    asyncio.run(go())
+    assert len([p for m, p in fake.calls if m == "copyMessage"]) == 3
+
+
+def test_categories_csv():
+    rows = cats.parse_csv("ID,Անվանում,Ակտիվ,Ծնող (ID)\nphones,📱 Հեռ,TRUE,\nsport,⚽ Սպորտ,TRUE,\n"
+                          "sport_h,🏨 Հյուր,TRUE,sport\nbad,Չկա ծնող,TRUE,nope\n,Առանց ID,FALSE,\n")
+    ids = {c["id"]: c for c in rows}
+    assert ids["sport_h"]["parent"] == "sport" and ids["bad"]["parent"] == ""
+    assert any(c["name"] == "Առանց ID" and not c["active"] for c in rows)
+
+
+def test_import_from_sheets(fake):
+    users = "UserID,Username,Անուն,Գրանցման ամսաթիվ,Կարգավիճակ,Վաճառողի տեսակ,Խանութի անուն,Հրավիրող,Միավորներ,Հրավերներ,Արգելափակում (ադմին)\n" \
+            "5,ani,Ani,28.11.2026 18:25:40,,shop,@techshop,,20,2,\n7,,Bob,29.11.2026,blocked,,,5,0,0,\n"
+    ads = "ID,Ամսաթիվ,UserID,Username,Անուն,Տեսակ,Բաժին,Վերնագիր,Նկարագրություն,Գին,Վայր,PhotoID,Կարգավիճակ,Մերժման պատճառ,Վիճակ,Վաճառող,Խանութ,ThumbID\n" \
+          "bca604b9,29.11.2026 16:29:00,5,ani,Ani,sell,sport_hotels,Քոթեջներ Լոռիում,Նկար,35.000֏,Լոռի,PH,active,,new,shop,@techshop,TH\n"
+    assert "2 օգտատեր" in import_csv(users)
+    assert "1 հայտարարություն" in import_csv(ads)
+    assert db.get_user(5)["points"] == 20 and db.get_user(7)["blocked_bot"] == 1
+    ad = db.get_ad("bca604b9")
+    assert ad["thumb"] == "TH" and ad["created_at"].startswith("2026-11-29T16:29")
+
+
+def test_web_endpoints(fake, monkeypatch):
+    from app import web
+    create_ad(ADMIN, "Նվերների տուփ", "gifts")
+
+    async def fake_download(file_id):
+        return b"\xff\xd8JPEG" + file_id.encode()
+    monkeypatch.setattr(tg, "download_file", fake_download)
+
+    async def asgi(method, path, body=b"", headers=None, query=b""):
+        sent = []
+        scope = {"type": "http", "method": method, "path": path, "query_string": query, "root_path": "",
+                 "headers": [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()],
+                 "scheme": "https", "server": ("t", 443), "client": ("c", 1), "http_version": "1.1"}
+
+        async def receive():
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        async def send(m):
+            sent.append(m)
+        await web.app.router(scope, receive, send)
+        status = sent[0]["status"]
+        data = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+        return status, data
+
+    st, data = asyncio.run(asgi("GET", "/api/catalog"))
+    j = json.loads(data)
+    assert st == 200 and j["bot"] == "OnePageAm_Bot" and j["ads"][0]["t"] == "Նվերների տուփ"
+    ad_id = j["ads"][0]["id"]
+    st, data = asyncio.run(asgi("GET", f"/img/{ad_id}"))
+    assert st == 200 and data.endswith(b"M")
+    st, data = asyncio.run(asgi("GET", f"/img/{ad_id}", query=b"full=1"))
+    assert data.endswith(b"L")
+    st, _ = asyncio.run(asgi("GET", "/catalog"))
+    assert st == 200
+    # webhook՝ առանց գաղտնի բանալու → 403
+    st, _ = asyncio.run(asgi("POST", "/webhook", b"{}"))
+    assert st == 403
+    from app import config
+    st, _ = asyncio.run(asgi("POST", "/webhook", b'{"update_id":1}',
+                             {"X-Telegram-Bot-Api-Secret-Token": config.WEBHOOK_SECRET}))
+    assert st == 200

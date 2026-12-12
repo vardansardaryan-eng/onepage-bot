@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Կատալոգ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
+    --accent: #2481cc; --accent-text: #ffffff; --chip: #eef1f5; --shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  body.tg { --bg: var(--tg-theme-secondary-bg-color, var(--bg)); --card: var(--tg-theme-bg-color, var(--card));
+            --text: var(--tg-theme-text-color, var(--text)); --muted: var(--tg-theme-hint-color, var(--muted));
+            --accent: var(--tg-theme-button-color, var(--accent)); --accent-text: var(--tg-theme-button-text-color, #fff); }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --card: #1a1d23; --text: #eef0f3; --muted: #9aa3af; --line: #2a2f37;
+      --accent: #3a9be8; --chip: #242830; --shadow: none;
+    }
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, "Noto Sans Armenian", Arial, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 12px 6px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  h1 { font-size: 19px; margin: 0; }
+  #count { color: var(--muted); font-size: 13px; }
+  #q { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+       background: var(--card); color: var(--text); font-size: 15px; outline: none; }
+  #q:focus { border-color: var(--accent); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; background: var(--chip); color: var(--text);
+          border: 0; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
+  .chip.on { background: var(--accent); color: var(--accent-text); }
+  .chip small { opacity: .7; margin-left: 3px; }
+  .filters { display: flex; gap: 6px; padding-top: 6px; }
+  .filters select { flex: 1; min-width: 0; padding: 7px 6px; border-radius: 10px; border: 1px solid var(--line);
+                    background: var(--card); color: var(--text); font-size: 13px; }
+  .sellerbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+               background: var(--chip); font-size: 14px; }
+  .sellerbar button { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 18px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 12px; }
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); cursor: pointer;
+          display: flex; flex-direction: column; }
+  .img { aspect-ratio: 1 / 1; background: var(--chip) center / cover no-repeat; display: flex;
+         align-items: center; justify-content: center; }
+  .img.nophoto { color: var(--muted); font-size: 12px; }
+  .img.loading { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
+  .price { font-weight: 700; font-size: 15px; }
+  .title { font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--chip); margin-right: 3px; }
+  #more, .empty { display: block; margin: 4px auto 24px; text-align: center; }
+  #more { padding: 10px 22px; border-radius: 12px; border: 0; background: var(--accent); color: var(--accent-text); font-size: 15px; }
+  .empty { color: var(--muted); padding: 40px 12px; }
+  /* Մանրամասներ */
+  .sheet { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; }
+  .sheet[hidden] { display: none; }
+  .panel { background: var(--card); width: 100%; max-height: 92vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding-bottom: 16px; }
+  .panel .img { aspect-ratio: 4 / 3; }
+  .panel .inner { padding: 14px 16px 4px; }
+  .panel h2 { margin: 0 0 6px; font-size: 18px; }
+  .panel .price { font-size: 20px; margin-bottom: 8px; }
+  .desc { white-space: pre-wrap; margin: 10px 0; }
+  .row { color: var(--muted); font-size: 14px; margin: 3px 0; }
+  .btn { display: block; text-align: center; text-decoration: none; margin: 10px 16px 0; padding: 12px; border-radius: 12px;
+         background: var(--accent); color: var(--accent-text); font-weight: 600; border: 0; width: calc(100% - 32px); font-size: 15px; }
+  .btn.sec { background: var(--chip); color: var(--text); }
+  .close { position: absolute; right: 12px; margin-top: 10px; width: 34px; height: 34px; border-radius: 50%; border: 0;
+           background: rgba(0,0,0,.5); color: #fff; font-size: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>🗂 Կատալոգ</h1><span id="count"></span></div>
+  <input id="q" type="search" placeholder="🔎 Որոնել ապրանք, խանութ, վայր…" autocomplete="off">
+  <div id="cats" class="chips"></div>
+  <div id="subs" class="chips" hidden></div>
+  <div class="filters">
+    <select id="type">
+      <option value="all">Բոլորը</option>
+      <option value="sell">💰 Վաճառք</option>
+      <option value="buy">🛒 Գնում</option>
+    </select>
+    <select id="cond">
+      <option value="all">Վիճակ</option>
+      <option value="new">🆕 Նոր</option>
+      <option value="used">♻️ Օգտագործված</option>
+    </select>
+    <select id="sort">
+      <option value="new">Նորերը</option>
+      <option value="asc">Գին ↑</option>
+      <option value="desc">Գին ↓</option>
+    </select>
+  </div>
+  <div id="sellerbar" class="sellerbar" hidden><span id="sellername"></span><button id="clearseller" type="button">✕</button></div>
+</header>
+
+<main id="grid"></main>
+<div id="empty" class="empty">⏳ Բեռնվում է…</div>
+<button id="more" type="button" hidden>Ավելին</button>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="panel" id="panel"></div>
+</div>
+
+<script>
+let DATA = { cats: [], ads: [], types: {}, conds: {}, bot: '' };
+const PAGE = 24;
+const TG = window.Telegram && window.Telegram.WebApp;
+if (TG && TG.initData !== undefined) {
+  try { TG.ready(); TG.expand(); if (TG.colorScheme) document.body.classList.add('tg'); } catch (e) {}
+}
+const S = { q: '', cat: 'all', sub: 'all', type: 'all', cond: 'all', sort: 'new', seller: null, shown: PAGE };
+const $ = function (id) { return document.getElementById(id); };
+let catById = {};
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+  });
+}
+function norm(s) { return String(s || '').toLowerCase(); }
+function priceNum(p) { const d = String(p || '').replace(/[^\d]/g, ''); return d ? Number(d) : null; }
+function topOf(catId) { const c = catById[catId]; return c && c.parent ? c.parent : catId; }
+function catLabel(catId) {
+  const c = catById[catId]; if (!c) return '';
+  const p = c.parent ? catById[c.parent] : null;
+  return p ? p.name + ' › ' + c.name : c.name;
+}
+
+function prepare() {
+  catById = {};
+  DATA.cats.forEach(function (c) { catById[c.id] = c; });
+  // Որոնման համար նախապես պատրաստված տեքստ
+  DATA.ads.forEach(function (a) {
+    a._hay = norm([a.t, a.d, a.l, a.p, a.sh, catLabel(a.c), DATA.conds[a.cn] || ''].join(' '));
+    a._price = priceNum(a.p);
+    a.dt = Date.parse(a.dt) || 0;
+  });
+}
+
+function baseFilter(a, ignoreCat) {
+  if (S.seller && a.u !== S.seller) return false;
+  if (S.type !== 'all' && a.ty !== S.type) return false;
+  if (S.cond !== 'all' && a.cn !== S.cond) return false;
+  if (S.q) {
+    const words = norm(S.q).split(/\s+/).filter(Boolean);
+    for (let i = 0; i < words.length; i++) if (a._hay.indexOf(words[i]) === -1) return false;
+  }
+  if (!ignoreCat) {
+    if (S.cat !== 'all' && topOf(a.c) !== S.cat) return false;
+    if (S.sub !== 'all' && a.c !== S.sub) return false;
+  }
+  return true;
+}
+
+function filtered() {
+  const list = DATA.ads.filter(function (a) { return baseFilter(a, false); });
+  if (S.sort === 'new') list.sort(function (x, y) { return y.dt - x.dt; });
+  else {
+    const dir = S.sort === 'asc' ? 1 : -1;
+    list.sort(function (x, y) {
+      if (x._price == null) return 1;
+      if (y._price == null) return -1;
+      return (x._price - y._price) * dir;
+    });
+  }
+  return list;
+}
+
+function renderChips() {
+  const pool = DATA.ads.filter(function (a) { return baseFilter(a, true); });
+  const counts = { all: pool.length };
+  pool.forEach(function (a) {
+    const t = topOf(a.c);
+    counts[t] = (counts[t] || 0) + 1;
+    if (t !== a.c) counts[a.c] = (counts[a.c] || 0) + 1;
+  });
+  const tops = DATA.cats.filter(function (c) { return !c.parent; });
+  let html = chip('all', '📂 Բոլորը', counts.all, S.cat === 'all', 'cat');
+  tops.forEach(function (c) { html += chip(c.id, c.name, counts[c.id] || 0, S.cat === c.id, 'cat'); });
+  $('cats').innerHTML = html;
+
+  const subs = DATA.cats.filter(function (c) { return c.parent && c.parent === S.cat; });
+  if (subs.length) {
+    let sh = chip('all', 'Բոլորը', counts[S.cat] || 0, S.sub === 'all', 'sub');
+    subs.forEach(function (c) { sh += chip(c.id, c.name, counts[c.id] || 0, S.sub === c.id, 'sub'); });
+    $('subs').innerHTML = sh;
+    $('subs').hidden = false;
+  } else {
+    $('subs').hidden = true;
+  }
+}
+function chip(id, name, n, on, kind) {
+  return '<button class="chip' + (on ? ' on' : '') + '" data-kind="' + kind + '" data-id="' + esc(id) + '">' +
+    esc(name) + '<small>' + n + '</small></button>';
+}
+
+function render() {
+  renderChips();
+  const list = filtered();
+  $('count').textContent = list.length + ' ապրանք';
+  const items = list.slice(0, S.shown);
+  $('grid').innerHTML = items.map(function (a) {
+    const badges = (DATA.conds[a.cn] ? '<span class="badge">' + esc(DATA.conds[a.cn]) + '</span>' : '') +
+      (a.ty === 'buy' ? '<span class="badge">🛒 Գնում</span>' : '');
+    return '<div class="card" data-id="' + esc(a.id) + '">' +
+      (a.ph ? '<div class="img loading" data-img="' + esc(a.id) + '"></div>'
+            : '<div class="img nophoto">Նկար չկա</div>') +
+      '<div class="body"><div class="price">' + esc(a.p) + '</div>' +
+      '<div class="title">' + esc(a.t) + '</div>' +
+      '<div class="meta">' + badges + (a.st === 'shop' && a.sh ? '🏪 ' + esc(a.sh) : (a.l ? '📍 ' + esc(a.l) : '')) + '</div>' +
+      '</div></div>';
+  }).join('');
+  $('empty').textContent = '😕 Ոչինչ չի գտնվել';
+  $('empty').hidden = list.length > 0;
+  $('more').hidden = list.length <= S.shown;
+  observeImages();
+}
+
+// ---- Նկարների բեռնում (միայն տեսանելիները) ----
+function imgUrl(id, full) { return 'img/' + encodeURIComponent(id) + (full ? '?full=1' : ''); }
+function setImg(el, url) {
+  const im = new Image();
+  im.onload = function () {
+    el.textContent = '';
+    el.style.backgroundImage = 'url("' + url + '")';
+    el.classList.remove('loading');
+    el.classList.add('loaded');
+  };
+  im.onerror = function () { el.classList.remove('loading'); };
+  im.src = url;
+}
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+  entries.forEach(function (e) {
+    if (e.isIntersecting) { io.unobserve(e.target); setImg(e.target, imgUrl(e.target.getAttribute('data-img'), false)); }
+  });
+}, { rootMargin: '300px' }) : null;
+function observeImages() {
+  document.querySelectorAll('#grid [data-img]').forEach(function (el) {
+    if (io) io.observe(el); else setImg(el, imgUrl(el.getAttribute('data-img'), false));
+  });
+}
+
+// ---- Մանրամասներ ----
+function openAd(id) {
+  const a = DATA.ads.filter(function (x) { return x.id === id; })[0];
+  if (!a) return;
+  const dd = a.dt ? new Date(a.dt) : null;
+  const pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  const date = dd ? pad(dd.getDate()) + '.' + pad(dd.getMonth() + 1) + '.' + dd.getFullYear() : '';
+  const link = 'https://t.me/' + DATA.bot + '?start=ad_' + encodeURIComponent(a.id);
+  $('panel').innerHTML =
+    '<button class="close" type="button" id="closebtn">✕</button>' +
+    (a.ph ? '<div class="img loading" id="bigimg"></div>' : '') +
+    '<div class="inner">' +
+      '<div class="row">' + esc(DATA.types[a.ty] || '') + ' · ' + esc(catLabel(a.c)) + '</div>' +
+      '<h2>' + esc(a.t) + '</h2>' +
+      '<div class="price">' + esc(a.p) + '</div>' +
+      (DATA.conds[a.cn] ? '<div class="row">🏷 ' + esc(DATA.conds[a.cn]) + '</div>' : '') +
+      (a.l ? '<div class="row">📍 ' + esc(a.l) + '</div>' : '') +
+      (a.st === 'shop' && a.sh ? '<div class="row">🏪 ' + esc(a.sh) + '</div>' : (a.st === 'person' ? '<div class="row">👤 Մասնավոր անձ</div>' : '')) +
+      '<div class="desc">' + esc(a.d) + '</div>' +
+      '<div class="row">🆔 ' + esc(a.id) + (date ? ' · 📅 ' + esc(date) : '') + '</div>' +
+    '</div>' +
+    '<a class="btn" id="contactbtn" href="' + link + '" target="_blank">📞 Կապվել ' + (a.ty === 'buy' ? 'գնորդի' : 'վաճառողի') + ' հետ (բոտում)</a>' +
+    '<button class="btn sec" type="button" id="sellerbtn">' + (a.st === 'shop' ? '🏪 Խանութի բոլոր ապրանքները' : '👤 Վաճառողի բոլոր ապրանքները') + '</button>';
+  $('sheet').hidden = false;
+  $('closebtn').onclick = closeAd;
+  $('contactbtn').onclick = function (e) {
+    if (TG && TG.openTelegramLink && TG.initData) { e.preventDefault(); TG.openTelegramLink(link); }
+  };
+  $('sellerbtn').onclick = function () {
+    S.seller = a.u;
+    $('sellername').textContent = a.st === 'shop' && a.sh ? '🏪 ' + a.sh : '👤 Վաճառողի ապրանքները';
+    $('sellerbar').hidden = false;
+    S.cat = 'all'; S.sub = 'all'; S.shown = PAGE;
+    closeAd(); render(); window.scrollTo(0, 0);
+  };
+  if (a.ph) setImg($('bigimg'), imgUrl(a.id, true));
+}
+function closeAd() { $('sheet').hidden = true; }
+
+// ---- Իրադարձություններ ----
+let qTimer = null;
+$('q').addEventListener('input', function () {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(function () { S.q = $('q').value.trim(); S.shown = PAGE; render(); }, 200);
+});
+['type', 'cond', 'sort'].forEach(function (k) {
+  $(k).addEventListener('change', function () { S[k] = $(k).value; S.shown = PAGE; render(); });
+});
+document.addEventListener('click', function (e) {
+  const ch = e.target.closest('.chip');
+  if (ch) {
+    const id = ch.getAttribute('data-id');
+    if (ch.getAttribute('data-kind') === 'cat') { S.cat = id; S.sub = 'all'; }
+    else S.sub = id;
+    S.shown = PAGE;
+    render();
+    return;
+  }
+  const card = e.target.closest('.card');
+  if (card) openAd(card.getAttribute('data-id'));
+});
+$('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeAd(); });
+$('more').addEventListener('click', function () { S.shown += PAGE; render(); });
+$('clearseller').addEventListener('click', function () {
+  S.seller = null; $('sellerbar').hidden = true; S.shown = PAGE; render();
+});
+
+fetch('api/catalog').then(function (r) { return r.json(); }).then(function (d) {
+  DATA = d; prepare(); render();
+}).catch(function () { $('empty').textContent = '⚠️ Չհաջողվեց բեռնել կատալոգը։ Փորձեք կրկին։'; });
+</script>
+</body>
+</html>
