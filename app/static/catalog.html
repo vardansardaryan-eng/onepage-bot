@@ -40,9 +40,10 @@
   .filters { display: flex; gap: 6px; padding-top: 6px; }
   .filters select { flex: 1; min-width: 0; padding: 7px 6px; border-radius: 10px; border: 1px solid var(--line);
                     background: var(--card); color: var(--text); font-size: 13px; }
-  .sellerbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px;
-               background: var(--chip); font-size: 14px; }
-  .sellerbar button { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 18px; }
+  .sellerbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 12px; border-radius: 10px;
+               background: var(--accent); color: var(--accent-text); font-size: 14px; font-weight: 600; }
+  .sellerbar button { margin-left: auto; border: 0; background: rgba(255,255,255,.25); color: inherit; font-size: 13px;
+                      border-radius: 8px; padding: 4px 10px; }
   main { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 12px; }
   .card { background: var(--card); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); cursor: pointer;
           display: flex; flex-direction: column; }
@@ -134,7 +135,7 @@
       <option value="desc">Գին ↓</option>
     </select>
   </div>
-  <div id="sellerbar" class="sellerbar" hidden><span id="sellername"></span><button id="clearseller" type="button">✕</button></div>
+  <div id="sellerbar" class="sellerbar" hidden><span id="sellername"></span><button id="clearseller" type="button">✕ Բոլոր ապրանքները</button></div>
   </div>
 </header>
 
@@ -322,11 +323,17 @@ function openAd(id) {
     if (TG && TG.openTelegramLink && TG.initData) { e.preventDefault(); TG.openTelegramLink(link); }
   };
   $('sellerbtn').onclick = function () {
+    const label = a.st === 'shop' && a.sh ? '🏪 ' + a.sh : '👤 Վաճառողի ապրանքները';
     S.seller = a.u;
-    $('sellername').textContent = a.st === 'shop' && a.sh ? '🏪 ' + a.sh : '👤 Վաճառողի ապրանքները';
+    S.cat = 'all'; S.sub = 'all'; S.type = 'all'; S.cond = 'all'; S.q = '';
+    $('q').value = ''; $('type').value = 'all'; $('cond').value = 'all';
+    S.shown = PAGE;
+    $('sellername').textContent = label;
     $('sellerbar').hidden = false;
-    S.cat = 'all'; S.sub = 'all'; S.shown = PAGE;
+    $('htitle').textContent = label;
     closeAd(); render(); window.scrollTo(0, 0);
+    const n = DATA.ads.filter(function (x) { return x.u === a.u; }).length;
+    toast(label + ' — ' + n + ' ապրանք');
   };
   if (a.ph) setImg($('bigimg'), imgUrl(a.id, true));
 }
@@ -357,7 +364,7 @@ document.addEventListener('click', function (e) {
 $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeAd(); });
 $('more').addEventListener('click', function () { S.shown += PAGE; render(); });
 $('clearseller').addEventListener('click', function () {
-  S.seller = null; $('sellerbar').hidden = true; S.shown = PAGE; render();
+  S.seller = null; $('sellerbar').hidden = true; $('htitle').textContent = '🗂 Կատալոգ'; S.shown = PAGE; render();
 });
 
 // ===================== Իմ ապրանքները =====================
