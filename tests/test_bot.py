@@ -263,3 +263,15 @@ def test_web_endpoints(fake, monkeypatch):
     st, _ = asyncio.run(asgi("POST", "/webhook", b'{"update_id":1}',
                              {"X-Telegram-Bot-Api-Secret-Token": config.WEBHOOK_SECRET}))
     assert st == 200
+
+
+def test_button_styles():
+    from app.styles import stylize
+    kb = stylize({"inline_keyboard": [[{"text": "✅ Հրապարակել", "callback_data": "publish"},
+                                       {"text": "❌ Չեղարկել", "callback_data": "discard"}],
+                                      [{"text": "🗂 Կատալոգ", "web_app": {"url": "https://x"}}],
+                                      [{"text": "📱 Հեռախոսներ", "callback_data": "bc:phones"}]]})
+    styles = [b.get("style") for row in kb["inline_keyboard"] for b in row]
+    assert styles == ["success", "danger", "primary", None]
+    menu = stylize({"keyboard": [[{"text": "➕ Տեղադրել հայտարարություն"}], [{"text": "❌ Չեղարկել"}]]})
+    assert [r[0]["style"] for r in menu["keyboard"]] == ["success", "danger"]

@@ -25,6 +25,9 @@ async def close():
 async def call(method: str, **payload) -> dict:
     """Կանչում է Bot API-ի մեթոդը։ Սխալի դեպքում վերադարձնում է {'ok': False, ...}."""
     payload = {k: v for k, v in payload.items() if v is not None}
+    if "reply_markup" in payload:
+        from .styles import stylize
+        stylize(payload["reply_markup"])
     try:
         r = await _http().post(f"{config.API_URL}/{method}", json=payload)
         data = r.json()
