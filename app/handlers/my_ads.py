@@ -50,9 +50,9 @@ async def show_my_ads(chat_id, force_chat: bool = False):
         rows.insert(1, [{"text": f"💬 Ցույց տալ չաթում ({len(mine)})", "callback_data": "myall"}])
         return await send(chat_id, head + "\n\nՇատ ապրանքներ ունենալու դեպքում ավելի հարմար է կառավարել Mini App-ում՝ "
                                    "որոնմամբ, ֆիլտրերով և խմբագրմամբ 👇", {"inline_keyboard": rows})
-    await send(chat_id, head, {"inline_keyboard": rows})
     for ad in mine:
         await send_ad(chat_id, ad, owner_kb(ad["id"]), f"<b>{status_label(ad['status'])}</b>")
+    await send(chat_id, head, {"inline_keyboard": rows})  # ամփոփումը և կոճակները՝ ապրանքների տակ
 
 
 async def close_or_delete(chat_id, message_id, ad_id: str, action: str):

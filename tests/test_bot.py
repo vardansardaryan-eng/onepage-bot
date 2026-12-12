@@ -349,5 +349,15 @@ def test_my_ads_bot_many(fake):
     assert kb["inline_keyboard"][0][0]["web_app"]["url"].endswith("/catalog?tab=my")
     assert "myall" in buttons(kb)
     assert len(fake.sent(ADMIN, "sendPhoto")) + len(fake.sent(ADMIN, "sendMessage")) == n + 1  # միայն ամփոփում
+    start = len(fake.calls)
     cb(ADMIN, "myall")
-    assert "Ապրանք 0" in fake.last_text(ADMIN)
+    assert any("Ապրանք 0" in (p.get("text") or "") for m, p in fake.calls[start:])
+
+
+def test_my_ads_buttons_after_cards(fake):
+    create_ad(ADMIN, "Ապրանք Ա", "gifts", photo=False)
+    start = len(fake.calls)
+    msg(ADMIN, "📋 Իմ ապրանքները")
+    out = [p for m, p in fake.calls[start:] if m in ("sendMessage", "sendPhoto")]
+    assert "Ապրանք Ա" in out[0]["text"]                       # նախ ապրանքը
+    assert "web_app" in out[-1]["reply_markup"]["inline_keyboard"][0][0]  # կոճակները՝ վերջում
