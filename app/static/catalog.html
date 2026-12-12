@@ -75,9 +75,14 @@
   .close { position: absolute; right: 12px; margin-top: 10px; width: 34px; height: 34px; border-radius: 50%; border: 0;
            background: rgba(0,0,0,.5); color: #fff; font-size: 18px; }
   /* Ներդիրներ */
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; background: var(--chip); padding: 4px; border-radius: 12px; }
-  .tabs button { flex: 1; border: 0; padding: 8px; border-radius: 9px; background: transparent; color: var(--text); font-size: 14px; font-weight: 600; }
-  .tabs button.on { background: var(--card); box-shadow: var(--shadow); color: var(--accent); }
+  /* Ներքևի մենյու */
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; background: var(--card);
+          border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600;
+                 display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; }
+  .tabs button span { font-size: 22px; line-height: 1; }
+  .tabs button.on { color: var(--accent); background: var(--chip); }
+  body.has-tabs { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   /* Իմ ապրանքները */
   #myList { padding: 10px 12px 24px; display: flex; flex-direction: column; gap: 10px; }
   .myitem { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 10px; display: grid;
@@ -105,10 +110,6 @@
 <body>
 <header>
   <div class="top"><h1 id="htitle">🗂 Կատալոգ</h1><span id="count"></span></div>
-  <div class="tabs" id="tabs" hidden>
-    <button type="button" data-tab="cat" class="on">🗂 Կատալոգ</button>
-    <button type="button" data-tab="my">📋 Իմ ապրանքները</button>
-  </div>
   <div id="myControls" hidden>
     <input id="myq" type="search" placeholder="🔎 Որոնել իմ ապրանքներում…" autocomplete="off">
     <div id="mychips" class="chips"></div>
@@ -145,6 +146,11 @@
 <div id="empty" class="empty">⏳ Բեռնվում է…</div>
 <button id="more" type="button" hidden>Ավելին</button>
 </section>
+
+<nav class="tabs" id="tabs" hidden>
+  <button type="button" data-tab="cat" class="on"><span>🗂</span>Կատալոգ</button>
+  <button type="button" data-tab="my"><span>📋</span>Իմ ապրանքները</button>
+</nav>
 
 <div id="sheet" class="sheet" hidden>
   <div class="panel" id="panel"></div>
@@ -530,7 +536,7 @@ $('myq').addEventListener('input', function () {
   clearTimeout(myTimer);
   myTimer = setTimeout(function () { MYS.q = $('myq').value.trim(); renderMy(); }, 200);
 });
-if (INIT) $('tabs').hidden = false;
+if (INIT) { $('tabs').hidden = false; document.body.classList.add('has-tabs'); }
 
 loadCatalog().then(function () {
   render();
