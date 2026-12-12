@@ -22,6 +22,8 @@ from .texts import CONDITIONS, TYPES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("web")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # չգրանցել URL-ները (դրանցում token կա)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 STATIC = Path(__file__).parent / "static"
 _tasks: set[asyncio.Task] = set()
