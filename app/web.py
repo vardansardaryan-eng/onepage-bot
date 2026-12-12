@@ -3,7 +3,11 @@
 Գործարկում.  uvicorn app.web:app --host 0.0.0.0 --port $PORT
 """
 import asyncio
+import hashlib
 import hmac
+import json
+import time
+from urllib.parse import parse_qsl
 import logging
 from collections import OrderedDict
 from contextlib import asynccontextmanager
@@ -16,7 +20,7 @@ from starlette.routing import Route
 
 from . import categories as cats
 from . import config, db, tg
-from .handlers import core
+from .handlers import core, my_ads
 from .handlers.profile import bot_username
 from .texts import CONDITIONS, TYPES
 
@@ -105,7 +109,10 @@ async def ad_image(request: Request):
     ad = db.get_ad(request.path_params["ad_id"])
     if not ad or ad["status"] != "active" or db.is_banned(ad["user_id"]):
         return Response(status_code=404)
-    full = request.query_params.get("full") == "1"
+    return await _image_response(ad, request.query_params.get("full") == "1")
+
+
+async def _image_response(ad: dict, full: bool):
     file_id = ad["photo"] if full else (ad["thumb"] or ad["photo"])
     if not file_id:
         return Response(status_code=404)
@@ -122,6 +129,90 @@ async def ad_image(request: Request):
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
+# ===================== «Իմ ապրանքները» (Mini App) =====================
+
+def verify_init_data(init_data: str, max_age: int = 7 * 86400) -> dict | None:
+    """Ստուգում է Telegram Web App-ի initData-ի ստորագրությունը և վերադարձնում օգտատիրոջը."""
+    if not init_data or not config.BOT_TOKEN:
+        return None
+    pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+    got = pairs.pop("hash", "")
+    if not got:
+        return None
+    check = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
+    secret = hmac.new(b"WebAppData", config.BOT_TOKEN.encode(), hashlib.sha256).digest()
+    calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(calc, got):
+        return None
+    try:
+        if time.time() - int(pairs.get("auth_date", "0")) > max_age:
+            return None
+        user = json.loads(pairs.get("user", "{}"))
+    except ValueError:
+        return None
+    return user if user.get("id") else None
+
+
+def _auth(request: Request) -> dict | None:
+    user = verify_init_data(request.headers.get("x-init-data", ""))
+    if not user or db.is_banned(user["id"]):
+        return None
+    return user
+
+
+def _my_ad_json(a: dict) -> dict:
+    return {"id": a["id"], "t": a["title"], "d": a["description"], "p": a["price"], "l": a["location"],
+            "c": a["category"], "ty": a["type"], "cn": a["condition"], "s": a["status"], "n": a["note"] or "",
+            "dt": a["created_at"], "ph": 1 if a["photo"] else 0}
+
+
+async def my_list(request: Request):
+    user = _auth(request)
+    if not user:
+        return JSONResponse({"error": "auth"}, status_code=401)
+    db.save_user({"id": user["id"], "first_name": user.get("first_name", ""), "username": user.get("username", "")})
+    ads = db.user_ads(user["id"], ("active", "pending", "closed", "rejected"))
+    return JSONResponse({"ads": [_my_ad_json(a) for a in ads], "moderation": my_ads.needs_moderation(user["id"])},
+                        headers={"Cache-Control": "no-store"})
+
+
+async def my_edit(request: Request):
+    user = _auth(request)
+    if not user:
+        return JSONResponse({"error": "auth"}, status_code=401)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"error": "Սխալ հարցում"}, status_code=400)
+    ad, err = await my_ads.web_edit(user["id"], request.path_params["ad_id"], body if isinstance(body, dict) else {})
+    if err:
+        return JSONResponse({"error": err}, status_code=400)
+    return JSONResponse({"ad": _my_ad_json(ad)})
+
+
+async def my_status(request: Request):
+    user = _auth(request)
+    if not user:
+        return JSONResponse({"error": "auth"}, status_code=401)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    ad, err = await my_ads.web_status(user["id"], request.path_params["ad_id"], str((body or {}).get("action", "")))
+    if err:
+        return JSONResponse({"error": err}, status_code=400)
+    return JSONResponse({"ad": _my_ad_json(ad)})
+
+
+async def my_image(request: Request):
+    """Սեփական ապրանքի նկարը (նաև սպասող/փակված)."""
+    user = verify_init_data(request.query_params.get("auth", ""))
+    ad = db.get_ad(request.path_params["ad_id"])
+    if not user or not ad or str(ad["user_id"]) != str(user["id"]):
+        return Response(status_code=404)
+    return await _image_response(ad, full=False)
+
+
 routes = [
     Route("/", health),
     Route("/health", health),
@@ -129,6 +220,10 @@ routes = [
     Route("/catalog", catalog_page),
     Route("/api/catalog", catalog_api),
     Route("/img/{ad_id}", ad_image),
+    Route("/api/my", my_list),
+    Route("/api/my/{ad_id}/edit", my_edit, methods=["POST"]),
+    Route("/api/my/{ad_id}/status", my_status, methods=["POST"]),
+    Route("/my-img/{ad_id}", my_image),
 ]
 
 app = Starlette(routes=routes, lifespan=lifespan)

@@ -275,3 +275,79 @@ def test_button_styles():
     assert styles == ["success", "danger", "primary", None]
     menu = stylize({"keyboard": [[{"text": "➕ Տեղադրել հայտարարություն"}], [{"text": "❌ Չեղարկել"}]]})
     assert [r[0]["style"] for r in menu["keyboard"]] == ["success", "danger"]
+
+
+def _signed_init(user_id, token="TEST:TOKEN"):
+    import hashlib
+    import hmac
+    import time
+    from urllib.parse import urlencode
+    fields = {"auth_date": str(int(time.time())), "query_id": "AAA",
+              "user": json.dumps({"id": user_id, "first_name": "Ani"}, separators=(",", ":"))}
+    check = "\n".join(f"{k}={fields[k]}" for k in sorted(fields))
+    secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+    fields["hash"] = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    return urlencode(fields)
+
+
+def test_my_ads_api(fake):
+    from app import web
+    a1 = create_ad(ALICE, "Ականջօղ արծաթ", "jewelry", photo=False)
+    cb(ADMIN, f"mok:{a1['id']}")
+    create_ad(BOB, "Ուրիշի ապրանք", "gifts", photo=False)
+
+    async def call(method, path, body=None, init=None):
+        sent = []
+        headers = [(b"content-type", b"application/json")]
+        if init:
+            headers.append((b"x-init-data", init.encode()))
+        scope = {"type": "http", "method": method, "path": path, "query_string": b"", "root_path": "",
+                 "headers": headers, "scheme": "https", "server": ("t", 443), "client": ("c", 1), "http_version": "1.1"}
+
+        async def receive():
+            return {"type": "http.request", "body": json.dumps(body or {}).encode(), "more_body": False}
+
+        async def send(m):
+            sent.append(m)
+        await web.app.router(scope, receive, send)
+        return sent[0]["status"], json.loads(b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body") or b"{}")
+
+    init = _signed_init(ALICE)
+    assert web.verify_init_data(init)["id"] == ALICE
+    assert web.verify_init_data(init.replace("Ani", "Eve")) is None          # կեղծված տվյալներ
+    st, _ = asyncio.run(call("GET", "/api/my"))
+    assert st == 401
+    st, j = asyncio.run(call("GET", "/api/my", init=init))
+    assert st == 200 and [a["t"] for a in j["ads"]] == ["Ականջօղ արծաթ"] and j["moderation"] is True
+
+    # գինը՝ առանց մոդերացիայի, անվանումը՝ կրկին մոդերացիա
+    st, j = asyncio.run(call("POST", f"/api/my/{a1['id']}/edit", {"price": "8000 ֏"}, init))
+    assert st == 200 and j["ad"]["p"] == "8000 ֏" and j["ad"]["s"] == "active"
+    st, j = asyncio.run(call("POST", f"/api/my/{a1['id']}/edit", {"title": "Ականջօղեր արծաթե"}, init))
+    assert j["ad"]["s"] == "pending"
+    st, j = asyncio.run(call("POST", f"/api/my/{a1['id']}/edit", {"title": "x"}, init))
+    assert st == 400
+    # ուրիշի ապրանք
+    bob_ad = db.q("SELECT id FROM ads WHERE user_id=?", BOB)[0]["id"]
+    st, _ = asyncio.run(call("POST", f"/api/my/{bob_ad}/status", {"action": "delete"}, init))
+    assert st == 400 and db.get_ad(bob_ad)["status"] != "deleted"
+    # վաճառված → վերաակտիվացում → ջնջում
+    st, j = asyncio.run(call("POST", f"/api/my/{a1['id']}/status", {"action": "sold"}, init))
+    assert j["ad"]["s"] == "closed"
+    st, j = asyncio.run(call("POST", f"/api/my/{a1['id']}/status", {"action": "reopen"}, init))
+    assert j["ad"]["s"] == "pending"
+    st, j = asyncio.run(call("POST", f"/api/my/{a1['id']}/status", {"action": "delete"}, init))
+    assert db.get_ad(a1["id"])["status"] == "deleted"
+
+
+def test_my_ads_bot_many(fake):
+    for i in range(7):
+        create_ad(ADMIN, f"Ապրանք {i}", "gifts", photo=False)
+    n = len(fake.sent(ADMIN, "sendPhoto")) + len(fake.sent(ADMIN, "sendMessage"))
+    msg(ADMIN, "📋 Իմ ապրանքները")
+    kb = fake.last_kb(ADMIN)
+    assert kb["inline_keyboard"][0][0]["web_app"]["url"].endswith("/catalog?tab=my")
+    assert "myall" in buttons(kb)
+    assert len(fake.sent(ADMIN, "sendPhoto")) + len(fake.sent(ADMIN, "sendMessage")) == n + 1  # միայն ամփոփում
+    cb(ADMIN, "myall")
+    assert "Ապրանք 0" in fake.last_text(ADMIN)

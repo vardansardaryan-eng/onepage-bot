@@ -103,6 +103,9 @@ async def handle_message(msg: dict) -> None:
         db.clear_state(chat_id)
         await main_menu(chat_id, "🗂 Կատալոգից ընտրված ապրանքը՝")
         return await browse.show_ad_by_id(chat_id, text[10:])
+    if text.startswith("/start ep_"):  # Mini App-ից՝ լուսանկարի փոփոխություն
+        db.clear_state(chat_id)
+        return await my_ads.start_edit_field(chat_id, None, text[10:].strip(), "photo")
     if text.startswith("/start s"):
         db.clear_state(chat_id)
         await main_menu(chat_id, "👋 Բարի գալուստ։")
@@ -248,6 +251,8 @@ async def handle_callback(cq: dict) -> None:
         return await my_ads.close_or_delete(chat_id, mid, a1, action)
 
     # ---- Միավորներ (օգտատեր) ----
+    if action == "myall":
+        return await my_ads.show_my_ads(chat_id, force_chat=True)
     if action == "phist":
         return await points.show_history(chat_id, chat_id)
 
