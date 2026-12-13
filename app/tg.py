@@ -39,11 +39,16 @@ async def call(method: str, **payload) -> dict:
     return data
 
 
-async def send_document(chat_id, filename: str, content: bytes, caption: str = "") -> dict:
+async def send_document(chat_id, filename: str, content: bytes, caption: str = "", reply_markup: dict | None = None) -> dict:
+    data = {"chat_id": str(chat_id), "caption": caption}
+    if reply_markup:
+        import json
+        from .styles import stylize
+        data["reply_markup"] = json.dumps(stylize(reply_markup), ensure_ascii=False)
     try:
         r = await _http().post(
             f"{config.API_URL}/sendDocument",
-            data={"chat_id": str(chat_id), "caption": caption},
+            data=data,
             files={"document": (filename, content)},
         )
         return r.json()

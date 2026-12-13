@@ -114,7 +114,7 @@ def main_menu_kb(chat_id) -> dict:
     ]
     if config.is_admin(chat_id):
         kb.append([{"text": BTN.MOD}, {"text": BTN.BROADCAST}])
-        kb.append([{"text": BTN.POINTS_ADMIN}])
+        kb.append([{"text": BTN.POINTS_ADMIN}, {"text": BTN.BACKUPS}])
     return {"keyboard": kb, "resize_keyboard": True}
 
 

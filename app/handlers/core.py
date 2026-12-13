@@ -52,7 +52,7 @@ ADMIN_HELP = ("🛠 <b>Ադմինի հրամաններ</b>\n\n"
               "/pu_ID — օգտատիրոջ քարտ\n/ban ID պատճառ · /unban ID · /banned\n"
               "/setpoints 15 — մեկ հրավերի միավորները\n/reload — թարմացնել կատեգորիաները Sheet-ից\n"
               "/import — ներմուծել տվյալները Google Sheets-ից (CSV)\n/backup — բազայի պահուստը ֆայլով "
-              "(ավտոմատ՝ ամեն օր)\n/restore — վերականգնել պահուստից")
+              "(ավտոմատ՝ ամեն օր)\n/backups — պահուստների ցուցակ և վերականգնում կոճակով\n/restore — վերականգնել ֆայլից")
 
 
 async def handle_message(msg: dict) -> None:
@@ -78,6 +78,8 @@ async def handle_message(msg: dict) -> None:
             return await moderation.show_banned_list(chat_id)
         if text == "/backup":
             return await admin_tools.backup(chat_id)
+        if text in (BTN.BACKUPS, "/backups"):
+            db.clear_state(chat_id); return await admin_tools.show_backups(chat_id)
         if text == "/restore":
             return await admin_tools.ask_restore(chat_id)
         if text == "/import":
@@ -293,6 +295,18 @@ async def handle_callback(cq: dict) -> None:
         return await main_menu(chat_id, "Ծանուցումը չեղարկված է։")
     if action == "bcstop":
         return await broadcast.stop(chat_id)
+    if action == "bkpnow":
+        return await admin_tools.backup(chat_id)
+    if action == "rst":
+        return await admin_tools.confirm_restore(chat_id, a1)
+    if action == "rsty":
+        return await admin_tools.do_restore(chat_id, mid, a1)
+    if action == "rstn":
+        from ..ui import remove_keyboard
+        await remove_keyboard(chat_id, mid)
+        return await send(chat_id, "Վերականգնումը չեղարկված է։")
+    if action == "rstfile":
+        return await admin_tools.ask_restore(chat_id)
     if action == "apf":
         return await points.ask_user_id(chat_id)
     if action == "aptop":

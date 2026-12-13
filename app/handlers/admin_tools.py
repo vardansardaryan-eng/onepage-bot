@@ -122,6 +122,53 @@ async def backup(chat_id):
         await send(chat_id, "⚠️ Չհաջողվեց ուղարկել պահուստը։")
 
 
+async def show_backups(chat_id):
+    from ..backup import label, list_backups
+    import time
+    items = list_backups()[:8]
+    last = float(db.kv_get("last_backup", "0") or 0)
+    ago = f"{int((time.time() - last) // 3600)} ժամ առաջ" if last else "դեռ չի արվել"
+    rows = [[{"text": "💾 Ստանալ պահուստ հիմա", "callback_data": "bkpnow", "style": "success"}]]
+    rows += [[{"text": f"♻️ {label(b['id'])}", "callback_data": f"rst:{b['id']}"}] for b in items]
+    rows.append([{"text": "📎 Վերականգնել ֆայլից", "callback_data": "rstfile"}])
+    return await send(chat_id,
+                      f"💾 <b>Պահուստներ</b>\n\nՎերջին պահուստը՝ {ago}։\n"
+                      f"Ավտոմատ պահուստ՝ ամեն օր ժամը {config.BACKUP_HOUR:02d}:00-ին։\n\n"
+                      + ("Վերականգնելու համար ընտրեք պահուստը 👇" if items else "Պահուստներ դեռ չկան։"),
+                      {"inline_keyboard": rows})
+
+
+async def confirm_restore(chat_id, bid: str):
+    from ..backup import get_backup, label
+    b = get_backup(bid)
+    if not b:
+        return await send(chat_id, "⚠️ Այս պահուստը չի գտնվել ցուցակում։ Օգտագործեք «📎 Վերականգնել ֆայլից»։")
+    return await send(chat_id,
+                      f"⚠️ <b>Վերականգնե՞լ բազան {label(bid)}-ի պահուստից։</b>\n\n{b.get('summary', '')}\n\n"
+                      "Ներկայիս բոլոր տվյալները կփոխարինվեն այս պահուստի տվյալներով։ "
+                      "Մինչ այդ ձեզ կուղարկվի ներկայիս վիճակի պահուստը։",
+                      {"inline_keyboard": [[{"text": "♻️ Այո, վերականգնել", "callback_data": f"rsty:{bid}", "style": "danger"},
+                                            {"text": "Ոչ", "callback_data": "rstn", "style": "primary"}]]})
+
+
+async def do_restore(chat_id, message_id, bid: str):
+    from ..backup import get_backup, label, restore, send_backup, summary
+    from ..ui import remove_keyboard
+    await remove_keyboard(chat_id, message_id)
+    b = get_backup(bid)
+    if not b:
+        return await send(chat_id, "⚠️ Պահուստը չի գտնվել։")
+    await send(chat_id, "⏳ Վերականգնում…")
+    content = await tg.download_file(b["file_id"])
+    if content is None:
+        return await send(chat_id, "⚠️ Չհաջողվեց ներբեռնել պահուստը Telegram-ից։ Փորձեք «📎 Վերականգնել ֆայլից»։")
+    await send_backup([chat_id], "🛟 Ներկայիս վիճակը՝ վերականգնումից առաջ")
+    err = restore(content)
+    if err:
+        return await send(chat_id, "⚠️ " + err)
+    return await main_menu(chat_id, f"✅ Բազան վերականգնված է {label(bid)}-ի պահուստից։\n" + summary())
+
+
 async def ask_restore(chat_id):
     db.set_state(chat_id, {"step": "restore"})
     return await send(chat_id,

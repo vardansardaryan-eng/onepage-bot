@@ -18,10 +18,45 @@ def targets() -> list[str]:
     return [config.BACKUP_CHAT_ID] if config.BACKUP_CHAT_ID else sorted(config.ADMIN_IDS)
 
 
-def make_backup() -> tuple[str, bytes]:
+def _stamp() -> str:
+    return datetime.now(ZoneInfo(config.TIMEZONE)).strftime("%Y%m%d-%H%M%S")
+
+
+def make_backup(stamp: str | None = None) -> tuple[str, bytes]:
     """Բազայի ամբողջական պատճենը՝ սեղմված (gzip)."""
-    stamp = datetime.now(ZoneInfo(config.TIMEZONE)).strftime("%Y%m%d-%H%M")
-    return f"onepage-backup-{stamp}.db.gz", gzip.compress(db.backup_bytes(), 6)
+    return f"onepage-backup-{stamp or _stamp()}.db.gz", gzip.compress(db.backup_bytes(), 6)
+
+
+def list_backups() -> list[dict]:
+    """Վերջին պահուստները (նորերը՝ առաջինը)՝ {id, file_id, title, summary}."""
+    import json
+    try:
+        return json.loads(db.kv_get("backups", "[]"))
+    except ValueError:
+        return []
+
+
+def _remember(entry: dict) -> None:
+    import json
+    items = [b for b in list_backups() if b["id"] != entry["id"]]
+    items.insert(0, entry)
+    db.kv_set("backups", json.dumps(items[:15], ensure_ascii=False))
+
+
+def get_backup(bid: str) -> dict | None:
+    return next((b for b in list_backups() if b["id"] == bid), None)
+
+
+def label(bid: str) -> str:
+    """20261213-121530 → 13.12.2026 12:15"""
+    try:
+        return datetime.strptime(bid, "%Y%m%d-%H%M%S").strftime("%d.%m.%Y %H:%M")
+    except ValueError:
+        return bid
+
+
+def restore_kb(bid: str) -> dict:
+    return {"inline_keyboard": [[{"text": "♻️ Վերականգնել այս պահուստից", "callback_data": f"rst:{bid}", "style": "danger"}]]}
 
 
 def summary() -> str:
@@ -32,13 +67,19 @@ def summary() -> str:
 
 
 async def send_backup(chat_ids, title: str) -> bool:
-    name, data = make_backup()
-    ok = False
+    bid = _stamp()
+    name, data = make_backup(bid)
+    info = summary()
+    ok, file_id = False, ""
     for cid in chat_ids:
-        r = await tg.send_document(cid, name, data, f"{title}\n{summary()}\n💾 {len(data) // 1024} ԿԲ")
-        ok = ok or bool(r.get("ok"))
+        r = await tg.send_document(cid, name, data, f"{title}\n{info}\n💾 {max(1, len(data) // 1024)} ԿԲ", restore_kb(bid))
+        if r.get("ok"):
+            ok = True
+            file_id = file_id or ((r.get("result") or {}).get("document") or {}).get("file_id", "")
     if ok:
         db.kv_set("last_backup", str(time.time()))
+        if file_id:
+            _remember({"id": bid, "file_id": file_id, "title": title, "summary": info})
     return ok
 
 

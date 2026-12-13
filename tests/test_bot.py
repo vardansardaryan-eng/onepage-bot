@@ -367,9 +367,9 @@ def test_backup_and_restore(fake, monkeypatch):
     from app import backup
     docs = []
 
-    async def fake_doc(chat_id, name, content, caption=""):
+    async def fake_doc(chat_id, name, content, caption="", reply_markup=None):
         docs.append((chat_id, name, content, caption))
-        return {"ok": True}
+        return {"ok": True, "result": {"document": {"file_id": "F0"}}}
     monkeypatch.setattr(tg, "send_document", fake_doc)
 
     create_ad(ADMIN, "Պահպանվող ապրանք", "gifts", photo=False)
@@ -395,3 +395,37 @@ def test_backup_and_restore(fake, monkeypatch):
     # ոչ ադմինը չի կարող
     msg(ALICE, "/restore")
     assert db.get_state(ALICE) is None
+
+
+def test_restore_by_button(fake, monkeypatch):
+    files = {}
+
+    async def fake_doc(chat_id, name, content, caption="", reply_markup=None):
+        fid = f"file{len(files)}"
+        files[fid] = content
+        fake.calls.append(("sendDocument", {"chat_id": chat_id, "caption": caption, "reply_markup": reply_markup}))
+        return {"ok": True, "result": {"document": {"file_id": fid}}}
+
+    async def fake_download(file_id):
+        return files.get(file_id)
+    monkeypatch.setattr(tg, "send_document", fake_doc)
+    monkeypatch.setattr(tg, "download_file", fake_download)
+
+    create_ad(ADMIN, "Առաջին ապրանք", "gifts", photo=False)
+    msg(ADMIN, "💾 Պահուստներ")
+    cb(ADMIN, "bkpnow")
+    kb = fake.last_kb(ADMIN)
+    bid = kb["inline_keyboard"][0][0]["callback_data"].split(":")[1]
+    assert kb["inline_keyboard"][0][0]["style"] == "danger"
+
+    create_ad(ADMIN, "Երկրորդ ապրանք", "gifts", photo=False)
+    assert len(db.active_ads()) == 2
+    msg(ADMIN, "💾 Պահուստներ")
+    assert f"rst:{bid}" in buttons(fake.last_kb(ADMIN))
+    cb(ADMIN, f"rst:{bid}")
+    assert "Վերականգնե՞լ" in fake.last_text(ADMIN) and f"rsty:{bid}" in buttons(fake.last_kb(ADMIN))
+    cb(ALICE, f"rsty:{bid}")             # ոչ ադմին՝ ոչինչ
+    assert len(db.active_ads()) == 2
+    cb(ADMIN, f"rsty:{bid}")
+    assert [a["title"] for a in db.active_ads()] == ["Առաջին ապրանք"]
+    assert "վերականգնված" in fake.last_text(ADMIN)
