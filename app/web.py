@@ -62,9 +62,12 @@ async def lifespan(app):
     db.init()
     cats.load_initial()
     await setup_telegram()
+    from .backup import backup_loop
     refresher = asyncio.create_task(cats.refresh_loop())
+    backups = asyncio.create_task(backup_loop())
     yield
     refresher.cancel()
+    backups.cancel()
     await tg.close()
 
 

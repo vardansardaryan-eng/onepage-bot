@@ -117,11 +117,34 @@ async def on_import_document(chat_id, msg: dict):
 
 
 async def backup(chat_id):
-    data = db.backup_bytes()
-    name = f"onepage-backup-{datetime.now(ZoneInfo(config.TIMEZONE)).strftime('%Y%m%d-%H%M')}.db"
-    r = await tg.send_document(chat_id, name, data, "💾 Տվյալների բազայի ամբողջական պատճեն")
-    if not r.get("ok"):
+    from ..backup import send_backup
+    if not await send_backup([chat_id], "💾 Պահուստ (ձեռքով)"):
         await send(chat_id, "⚠️ Չհաջողվեց ուղարկել պահուստը։")
+
+
+async def ask_restore(chat_id):
+    db.set_state(chat_id, {"step": "restore"})
+    return await send(chat_id,
+                      "♻️ <b>Վերականգնում պահուստից</b>\n\n"
+                      "Ուղարկեք պահուստի ֆայլը (<code>onepage-backup-….db.gz</code>) որպես փաստաթուղթ։\n\n"
+                      "⚠️ Բազայի ներկայիս բոլոր տվյալները կփոխարինվեն ֆայլի տվյալներով։ "
+                      "Մինչ այդ ձեզ կուղարկվի ներկայիս վիճակի պահուստը։", cancel_kb())
+
+
+async def on_restore_document(chat_id, msg: dict):
+    from ..backup import restore, send_backup, summary
+    doc = msg.get("document")
+    if not doc:
+        return await send(chat_id, "Ուղարկեք պահուստի ֆայլը որպես փաստաթուղթ (📎) կամ սեղմեք «Չեղարկել»։")
+    content = await tg.download_file(doc["file_id"])
+    if content is None:
+        return await send(chat_id, "⚠️ Չհաջողվեց ներբեռնել ֆայլը (Telegram-ը թույլ է տալիս մինչև 20 ՄԲ)։")
+    await send_backup([chat_id], "🛟 Ներկայիս վիճակը՝ վերականգնումից առաջ")
+    err = restore(content)
+    if err:
+        return await send(chat_id, "⚠️ " + err)
+    db.clear_state(chat_id)
+    return await main_menu(chat_id, "✅ Բազան վերականգնված է պահուստից։\n" + summary())
 
 
 async def reload_categories(chat_id):

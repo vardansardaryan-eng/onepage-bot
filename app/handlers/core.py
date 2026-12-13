@@ -51,7 +51,8 @@ ADMIN_HELP = ("🛠 <b>Ադմինի հրամաններ</b>\n\n"
               "/pending — մոդերացիայի սպասողներ\n/broadcast — ծանուցում\n/points — միավորներ\n"
               "/pu_ID — օգտատիրոջ քարտ\n/ban ID պատճառ · /unban ID · /banned\n"
               "/setpoints 15 — մեկ հրավերի միավորները\n/reload — թարմացնել կատեգորիաները Sheet-ից\n"
-              "/import — ներմուծել տվյալները Google Sheets-ից (CSV)\n/backup — բազայի պահուստը ֆայլով")
+              "/import — ներմուծել տվյալները Google Sheets-ից (CSV)\n/backup — բազայի պահուստը ֆայլով "
+              "(ավտոմատ՝ ամեն օր)\n/restore — վերականգնել պահուստից")
 
 
 async def handle_message(msg: dict) -> None:
@@ -77,6 +78,8 @@ async def handle_message(msg: dict) -> None:
             return await moderation.show_banned_list(chat_id)
         if text == "/backup":
             return await admin_tools.backup(chat_id)
+        if text == "/restore":
+            return await admin_tools.ask_restore(chat_id)
         if text == "/import":
             return await admin_tools.ask_import(chat_id)
         if text == "/reload":
@@ -168,6 +171,8 @@ async def handle_message(msg: dict) -> None:
             return await broadcast.got_message(chat_id, msg, state)
         if step == "bc_confirm":
             return await send(chat_id, "Սեղմեք «✅ Ուղարկել» կամ «❌ Չեղարկել» կոճակը։")
+        if step == "restore":
+            return await admin_tools.on_restore_document(chat_id, msg)
         if step == "import":
             return await admin_tools.on_import_document(chat_id, msg)
     db.clear_state(chat_id)

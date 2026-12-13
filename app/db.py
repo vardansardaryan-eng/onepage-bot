@@ -115,6 +115,13 @@ def backup_bytes() -> bytes:
     return data
 
 
+def restore_from(src: sqlite3.Connection) -> None:
+    """Փոխարինում է ընթացիկ բազայի պարունակությունը src-ով (SQLite backup API)."""
+    with _lock:
+        src.backup(_conn)
+        _conn.executescript(SCHEMA)  # նոր սյուներ/ինդեքսներ, եթե պահուստը հին է
+
+
 # ===================== KV =====================
 
 def kv_get(key: str, default=None):

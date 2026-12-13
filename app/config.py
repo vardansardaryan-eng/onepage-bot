@@ -34,6 +34,10 @@ DB_PATH = _env("DB_PATH", _default_db)
 CATEGORIES_CSV_URL = _env("CATEGORIES_CSV_URL")
 CATEGORIES_REFRESH_SEC = int(_env("CATEGORIES_REFRESH_SEC", "300"))
 
+# Ավտոմատ պահուստ. ժամը (Երևանի ժամով) և ում ուղարկել (լռելյայն՝ բոլոր ադմիններին)
+BACKUP_HOUR = int(_env("BACKUP_HOUR", "3") or 3) % 24
+BACKUP_CHAT_ID = _env("BACKUP_CHAT_ID")
+
 REFERRAL_POINTS = int(_env("REFERRAL_POINTS", "10") or 10)
 PAGE_SIZE = 8
 TIMEZONE = _env("TZ_NAME", "Asia/Yerevan")

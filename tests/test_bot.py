@@ -361,3 +361,37 @@ def test_my_ads_buttons_after_cards(fake):
     out = [p for m, p in fake.calls[start:] if m in ("sendMessage", "sendPhoto")]
     assert "Ապրանք Ա" in out[0]["text"]                       # նախ ապրանքը
     assert "web_app" in out[-1]["reply_markup"]["inline_keyboard"][0][0]  # կոճակները՝ վերջում
+
+
+def test_backup_and_restore(fake, monkeypatch):
+    from app import backup
+    docs = []
+
+    async def fake_doc(chat_id, name, content, caption=""):
+        docs.append((chat_id, name, content, caption))
+        return {"ok": True}
+    monkeypatch.setattr(tg, "send_document", fake_doc)
+
+    create_ad(ADMIN, "Պահպանվող ապրանք", "gifts", photo=False)
+    msg(ADMIN, "/backup")
+    chat, name, data, caption = docs[-1]
+    assert chat == ADMIN and name.endswith(".db.gz") and "Օգտատերեր" in caption
+    assert db.kv_get("last_backup")
+
+    # տվյալները «կորչում են», ապա վերականգնվում են ֆայլից
+    db.ex("DELETE FROM ads")
+    assert not db.active_ads()
+
+    async def fake_download(file_id):
+        return data
+    monkeypatch.setattr(tg, "download_file", fake_download)
+    msg(ADMIN, "/restore")
+    msg(ADMIN, "", document={"file_id": "F", "file_name": name})
+    assert [a["title"] for a in db.active_ads()] == ["Պահպանվող ապրանք"]
+    assert "վերականգնված" in fake.last_text(ADMIN)
+    assert len(docs) == 2  # վերականգնումից առաջ՝ անվտանգության պահուստ
+
+    assert backup.restore(b"not a db").startswith("Սա պահուստի ֆայլ չէ")
+    # ոչ ադմինը չի կարող
+    msg(ALICE, "/restore")
+    assert db.get_state(ALICE) is None
