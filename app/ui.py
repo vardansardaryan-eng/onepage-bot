@@ -116,7 +116,7 @@ def main_menu_kb(chat_id) -> dict:
         [{"text": BTN.NEW}],
         [{"text": BTN.BROWSE}, {"text": BTN.SEARCH}],
         [{"text": BTN.MY}],                       # երկար անվանում՝ ամբողջ տողով
-        [{"text": BTN.INVITE}, {"text": BTN.HELP}],
+        [{"text": BTN.INVITE}, {"text": BTN.HELP}],   # 🎁 Բոնուսներ՝ հրավեր, միավորներ, նվերներ
     ]
     if config.is_admin(chat_id):
         kb.append([{"text": BTN.MOD}, {"text": BTN.BROADCAST}])

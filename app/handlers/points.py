@@ -44,12 +44,14 @@ async def handle_referral(frm: dict, ref_id: str, is_new: bool):
 async def show_invite(chat_id):
     u = db.get_user(chat_id) or {}
     link = f"https://t.me/{await bot_username()}?start=r{chat_id}"
-    caption = ("🎁 <b>Հրավիրեք ընկերներին և վաստակեք միավորներ</b>\n\n"
+    caption = ("🎁 <b>Բոնուսներ</b>\n\nՀրավիրեք ընկերներին, վաստակեք միավորներ և փոխանակեք դրանք նվերներով։\n\n"
                f"Յուրաքանչյուր նոր օգտատիրոջ համար, ով կմիանա ձեր հղումով կամ QR կոդով՝ <b>+{ref_points()}</b> միավոր։\n\n"
                f"👥 Հաջողված հրավերներ՝ <b>{u.get('invites') or 0}</b>\n"
                f"💎 Միավորների բալանս՝ <b>{u.get('points') or 0}</b>\n\n"
                f"🔗 Ձեր հղումը (սեղմեք՝ պատճենելու համար)՝\n<code>{link}</code>")
     kb = {"inline_keyboard": [
+        [{"text": "🎁 Նվերների խանութ", "callback_data": "gshop:0", "style": "success"},
+         {"text": "🧾 Իմ հայտերը", "callback_data": "myreq"}],
         [{"text": "📤 Կիսվել հղումով",
           "url": f"https://t.me/share/url?url={quote(link)}&text={quote('☝️ Միացիր առք ու վաճառքի հարթակին՝ սեղմիր վերևի հղումը')}"}],
         [{"text": "📜 Միավորների պատմություն", "callback_data": "phist"}],
@@ -82,6 +84,7 @@ async def show_points_admin(chat_id):
         [{"text": "🔍 Գտնել օգտատիրոջ ID-ով", "callback_data": "apf"}],
         [{"text": "🏆 Թոփ 10 հրավիրողներ", "callback_data": "aptop"}],
         [{"text": "⛔ Արգելափակվածների ցուցակ", "callback_data": "banlist"}],
+        [{"text": "🎁 Նվերներ և հայտեր", "callback_data": "gadm", "style": "success"}],
     ]})
 
 

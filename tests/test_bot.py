@@ -509,3 +509,49 @@ def test_old_database_migration(tmp_path):
     c.commit(); c.close()
     db.init(str(path))
     assert db.get_ad("a")["custom_cat"] == ""
+
+
+def test_gift_shop_flow(fake):
+    # ադմինը ավելացնում է նվեր
+    msg(ADMIN, "/start")
+    cb(ADMIN, "gadd")
+    for t in ("Սուրճի բաժակ", "Կերամիկական, 1PAGE լոգոյով", "15", "2", "⏭ Բաց թողնել"):
+        msg(ADMIN, t)
+    g = db.one("SELECT * FROM gifts")
+    assert g["title"] == "Սուրճի բաժակ" and g["cost"] == 15 and g["stock"] == 2
+
+    # Alice-ը միավորներ չունի
+    msg(ALICE, "/start")
+    cb(ALICE, "gshop:0")
+    assert "gneed" in buttons(fake.last_kb(ALICE))
+    # հրավերներից ստանում է 20 միավոր
+    from app.handlers.points import change_points
+    change_points(ALICE, 20, "test")
+    cb(ALICE, "gshop:0")
+    assert f"gget:{g['id']}" in buttons(fake.last_kb(ALICE))
+    cb(ALICE, f"gget:{g['id']}")
+    cb(ALICE, f"ggo:{g['id']}")
+    assert db.get_state(ALICE)["step"] == "gift_contact"
+    msg(ALICE, "", contact={"phone_number": "37499123456", "first_name": "Ani"})
+    r = db.one("SELECT * FROM redemptions")
+    assert r["status"] == "pending" and r["contact"].startswith("+37499123456")
+    assert db.get_user(ALICE)["points"] == 5 and db.one("SELECT stock FROM gifts")["stock"] == 1
+    assert "Նվերի հայտ" in fake.last_text(ADMIN)
+
+    # մերժում → վերադարձ
+    cb(ADMIN, f"gar:{r['id']}")
+    msg(ADMIN, "Ժամանակավորապես չկա")
+    assert db.get_user(ALICE)["points"] == 20 and db.one("SELECT stock FROM gifts")["stock"] == 2
+    assert "վերադարձվել" in fake.last_text(ALICE)
+
+    # նոր հայտ → հաստատում → հանձնված
+    cb(ALICE, f"ggo:{g['id']}")
+    msg(ALICE, "+374 99 123456, Երևան")
+    r2 = db.one("SELECT * FROM redemptions WHERE status='pending'")
+    cb(ALICE, f"gaa:{r2['id']}")                       # ոչ ադմին
+    assert db.one("SELECT status FROM redemptions WHERE id=?", r2["id"])["status"] == "pending"
+    cb(ADMIN, f"gaa:{r2['id']}")
+    cb(ADMIN, f"gad:{r2['id']}")
+    assert db.one("SELECT status FROM redemptions WHERE id=?", r2["id"])["status"] == "delivered"
+    cb(ALICE, "myreq")
+    assert "Հանձնված" in fake.last_text(ALICE) and "Մերժված" in fake.last_text(ALICE)

@@ -6,7 +6,7 @@ from collections import defaultdict
 from .. import config, db, tg
 from ..texts import BTN, LEGACY_BTN, WELCOME_TEXT
 from ..ui import main_menu, send
-from . import admin_tools, broadcast, browse, moderation, my_ads, new_ad, points, profile, relay
+from . import admin_tools, broadcast, browse, gifts, moderation, my_ads, new_ad, points, profile, relay
 
 log = logging.getLogger("bot")
 _locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
@@ -33,7 +33,7 @@ def help_text() -> str:
     return ("<b>Ինչպես օգտվել բոտից</b>\n\n"
             "➕ <b>Տեղադրել հայտարարություն</b> — ընտրեք՝ վաճառե՞լ եք ուզում, թե՞ գնել, ապա բաժինը, վերնագիրը, "
             "նկարագրությունը, գինը, վայրը և լուսանկարը։\n\n"
-            "🛍 <b>Ապրանքներ</b> — թերթեք հայտարարություններն ըստ բաժնի կամ բացեք 🗂 կատալոգը։ «📞 Կապվել» կոճակով "
+            "📰 <b>Դիտել</b> — թերթեք հայտարարություններն ըստ բաժնի կամ բացեք 🗂 կատալոգը։ «📞 Կապվել» կոճակով "
             "գրեք հեղինակին․ բոտը կփոխանցի ձեր հաղորդագրությունը։\n\n"
             "🔎 <b>Որոնել</b> — գտեք ըստ բանալի բառի (վերնագիր, նկարագրություն, վայր)։ Կարող եք նաև գրել՝ "
             "<code>/search iPhone 13</code>\n\n"
@@ -42,13 +42,13 @@ def help_text() -> str:
             "և ստացեք ձեր խանութի հղումը։\n\n"
             "🏪 <b>Խանութների համար</b> — առաջին հայտարարությունից առաջ նշեք խանութի անվանումը (օր.՝ ձեր Telegram "
             "@username-ը)։ Ձեր բոլոր հայտարարությունները կհավաքվեն մեկ էջում, որի հղումը կարող եք տարածել։\n\n"
-            f"🎁 <b>Հրավիրել</b> — ստացեք ձեր անձնական հղումը և QR կոդը։ Յուրաքանչյուր նոր օգտատիրոջ համար՝ "
-            f"{points.ref_points()} միավոր։\n\n"
+            f"🎁 <b>Բոնուսներ</b> — ձեր անձնական հրավերի հղումը և QR կոդը։ Յուրաքանչյուր նոր օգտատիրոջ համար՝ "
+            f"{points.ref_points()} միավոր, որոնք կարող եք փոխանակել նվերներով «🎁 Նվերների խանութ»-ում։\n\n"
             "❌ Ցանկացած պահի «Չեղարկել» կամ /cancel։")
 
 
 ADMIN_HELP = ("🛠 <b>Ադմինի հրամաններ</b>\n\n"
-              "/pending — մոդերացիայի սպասողներ\n/broadcast — ծանուցում\n/points — միավորներ\n"
+              "/pending — մոդերացիայի սպասողներ\n/gifts — նվերներ և նվերի հայտեր\n/broadcast — ծանուցում\n/points — միավորներ\n"
               "/pu_ID — օգտատիրոջ քարտ\n/ban ID պատճառ · /unban ID · /banned\n"
               "/setpoints 15 — մեկ հրավերի միավորները\n/reload — թարմացնել կատեգորիաները Sheet-ից\n"
               "/cats — բաժինների ցուցակ · /addcat · /hidecat · /showcat · /customcats\n"
@@ -89,6 +89,8 @@ async def handle_message(msg: dict) -> None:
             return await admin_tools.reload_categories(chat_id)
         if text.startswith("/setpoints"):
             return await admin_tools.set_points(chat_id, text[10:])
+        if text == "/gifts":
+            return await gifts.admin_menu(chat_id)
         if text == "/cats":
             return await admin_tools.show_categories(chat_id)
         if text.startswith("/addcat"):
@@ -154,6 +156,8 @@ async def handle_message(msg: dict) -> None:
         return await main_menu(chat_id, "Ընտրեք գործողություն ներքևի ընտրացանկից 👇")
     step = state.get("step")
 
+    if step == "gift_contact":
+        return await gifts.on_contact(chat_id, msg, state)
     if step == "custom_cat":
         return await new_ad.on_custom_text(chat_id, text, state)
     if step in ("title", "desc", "price", "location", "photo"):
@@ -188,6 +192,12 @@ async def handle_message(msg: dict) -> None:
             return await send(chat_id, "Սեղմեք «✅ Ուղարկել» կամ «❌ Չեղարկել» կոճակը։")
         if step == "restore":
             return await admin_tools.on_restore_document(chat_id, msg)
+        if step == "gift_new":
+            return await gifts.on_add_step(chat_id, msg, state)
+        if step == "gift_set":
+            return await gifts.on_set(chat_id, text, state)
+        if step == "gift_reject":
+            return await gifts.finish_reject(chat_id, text, state)
         if step == "import":
             return await admin_tools.on_import_document(chat_id, msg)
     db.clear_state(chat_id)
@@ -277,6 +287,23 @@ async def handle_callback(cq: dict) -> None:
     # ---- Միավորներ (օգտատեր) ----
     if action == "myall":
         return await my_ads.show_my_ads(chat_id, force_chat=True)
+    # ---- Բոնուսներ և նվերներ ----
+    if action == "bonus":
+        return await points.show_invite(chat_id)
+    if action == "gshop":
+        return await gifts.show_shop(chat_id, int(a1) if a1.isdigit() else 0, msg)
+    if action == "gget":
+        return await gifts.confirm_get(chat_id, a1)
+    if action == "ggo":
+        return await gifts.ask_contact(chat_id, mid, a1)
+    if action == "gno":
+        from ..ui import remove_keyboard
+        return await remove_keyboard(chat_id, mid)
+    if action == "gneed":
+        return await send(chat_id, "🔒 Բավարար միավորներ չկան։ Հրավիրեք ընկերներին «🎁 Բոնուսներ» բաժնի հղումով՝ "
+                                   f"յուրաքանչյուր նոր օգտատիրոջ համար +{points.ref_points()} միավոր։")
+    if action == "myreq":
+        return await gifts.my_requests(chat_id)
     if action == "phist":
         return await points.show_history(chat_id, chat_id)
 
@@ -314,6 +341,26 @@ async def handle_callback(cq: dict) -> None:
         return await main_menu(chat_id, "Ծանուցումը չեղարկված է։")
     if action == "bcstop":
         return await broadcast.stop(chat_id)
+    if action == "gadm":
+        return await gifts.admin_menu(chat_id)
+    if action == "gadd":
+        return await gifts.start_add(chat_id)
+    if action == "glist":
+        return await gifts.admin_list(chat_id)
+    if action == "greqs":
+        return await gifts.admin_requests(chat_id)
+    if action == "gaa":
+        return await gifts.approve(chat_id, mid, a1)
+    if action == "gar":
+        return await gifts.ask_reject(chat_id, mid, a1)
+    if action == "gad":
+        return await gifts.delivered(chat_id, mid, a1)
+    if action == "gset":
+        return await gifts.ask_set(chat_id, a1, a2)
+    if action == "gtog":
+        return await gifts.toggle(chat_id, mid, a1)
+    if action == "gdel":
+        return await gifts.delete(chat_id, mid, a1)
     if action == "bkpnow":
         return await admin_tools.backup(chat_id)
     if action == "rst":

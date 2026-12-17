@@ -7,8 +7,8 @@ primary → կապույտ  (դիտում, որոնում, կատալոգ, գլ�
 """
 from .texts import BTN
 
-DANGER_DATA = ("del:", "mno:", "discard", "bcno", "ban:", "bcstop", "apd:")
-SUCCESS_DATA = ("publish", "mok:", "bcgo", "sold:", "unban:", "ct:", "rp:", "nt:", "addcc:")
+DANGER_DATA = ("del:", "mno:", "discard", "bcno", "ban:", "bcstop", "apd:", "gdel:", "gar:", "gno")
+SUCCESS_DATA = ("publish", "mok:", "bcgo", "sold:", "unban:", "ct:", "rp:", "nt:", "addcc:", "gaa:", "ggo:", "gget:")
 PRIMARY_DATA = ("ed:", "prof", "phist", "cl:", "sl:", "bca", "bcu", "apf", "aptop", "ucard:", "msgu:", "bcx:", "bt:")
 
 DANGER_TEXT = {BTN.CANCEL, BTN.REMOVE_PHOTO}

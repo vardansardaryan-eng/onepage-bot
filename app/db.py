@@ -62,6 +62,30 @@ CREATE TABLE IF NOT EXISTS states (
     chat_id  INTEGER PRIMARY KEY,
     data     TEXT
 );
+CREATE TABLE IF NOT EXISTS gifts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    title       TEXT,
+    description TEXT DEFAULT '',
+    cost        INTEGER,
+    stock       INTEGER DEFAULT -1,     -- -1՝ անսահմանափակ
+    photo       TEXT DEFAULT '',
+    active      INTEGER DEFAULT 1,
+    deleted     INTEGER DEFAULT 0,
+    created_at  TEXT
+);
+CREATE TABLE IF NOT EXISTS redemptions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at  TEXT,
+    user_id     INTEGER,
+    gift_id     INTEGER,
+    gift_title  TEXT,
+    cost        INTEGER,
+    contact     TEXT DEFAULT '',
+    status      TEXT DEFAULT 'pending', -- pending | approved | delivered | rejected
+    note        TEXT DEFAULT '',
+    admin_id    INTEGER
+);
+CREATE INDEX IF NOT EXISTS redemptions_user ON redemptions(user_id);
 CREATE TABLE IF NOT EXISTS kv (
     key    TEXT PRIMARY KEY,
     value  TEXT
