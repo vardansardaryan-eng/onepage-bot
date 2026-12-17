@@ -51,7 +51,7 @@ async def show_invite(chat_id):
                f"🔗 Ձեր հղումը (սեղմեք՝ պատճենելու համար)՝\n<code>{link}</code>")
     kb = {"inline_keyboard": [
         [{"text": "📤 Կիսվել հղումով",
-          "url": f"https://t.me/share/url?url={quote(link)}&text={quote('Միացիր առք ու վաճառքի հարթակին 👇')}"}],
+          "url": f"https://t.me/share/url?url={quote(link)}&text={quote('☝️ Միացիր առք ու վաճառքի հարթակին՝ սեղմիր վերևի հղումը')}"}],
         [{"text": "📜 Միավորների պատմություն", "callback_data": "phist"}],
     ]}
     qr = f"https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&data={quote(link)}"
