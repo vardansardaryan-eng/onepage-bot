@@ -132,7 +132,7 @@ async def _image_response(ad: dict, full: bool):
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
-# ===================== «Իմ ապրանքները» (Mini App) =====================
+# ===================== «Իմ հայտարարությունները» (Mini App) =====================
 
 def verify_init_data(init_data: str, max_age: int = 7 * 86400) -> dict | None:
     """Ստուգում է Telegram Web App-ի initData-ի ստորագրությունը և վերադարձնում օգտատիրոջը."""

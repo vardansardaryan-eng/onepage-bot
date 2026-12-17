@@ -115,8 +115,8 @@ def main_menu_kb(chat_id) -> dict:
     kb = [
         [{"text": BTN.NEW}],
         [{"text": BTN.BROWSE}, {"text": BTN.SEARCH}],
-        [{"text": BTN.MY}, {"text": BTN.INVITE}],
-        [{"text": BTN.HELP}],
+        [{"text": BTN.MY}],                       # երկար անվանում՝ ամբողջ տողով
+        [{"text": BTN.INVITE}, {"text": BTN.HELP}],
     ]
     if config.is_admin(chat_id):
         kb.append([{"text": BTN.MOD}, {"text": BTN.BROADCAST}])

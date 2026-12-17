@@ -103,7 +103,7 @@ async def ask_condition(chat_id, message_id, st: dict):
     if st["data"]["type"] == "buy":
         rows.append([{"text": CONDITIONS["any"], "callback_data": "nd:any"}])
     rows.append([{"text": BTN.SKIP, "callback_data": "nd:skip"}])
-    q = "Ապրանքի ցանկալի վիճակը՝" if d["type"] == "buy" else "Ապրանքի վիճակը՝"
+    q = "Ցանկալի վիճակը՝" if d["type"] == "buy" else "Նո՞ր է, թե՞ օգտագործված (կարող եք բաց թողնել)՝"
     return await edit_or_send(chat_id, message_id, f"{TYPES[d['type']]} · {label}\n\n{q}", {"inline_keyboard": rows})
 
 
@@ -118,7 +118,7 @@ async def on_condition(chat_id, message_id, cond: str):
     label = cats.name(d["category"]) + (f" › ✍️ {esc(d['custom_cat'])}" if d.get("custom_cat") else "")
     await edit_or_send(chat_id, message_id, f"{TYPES[d['type']]} · {label}"
                        + (f" · {CONDITIONS[d['condition']]}" if d["condition"] else ""))
-    return await send(chat_id, "✏️ Գրեք ապրանքի անվանումը (օր.՝ «iPhone 13, 128GB» կամ «Արծաթե ականջօղեր»)՝", cancel_kb())
+    return await send(chat_id, "✏️ Գրեք վերնագիրը (օր.՝ «iPhone 13, 128GB», «Արծաթե ականջօղեր», «Էլեկտրիկի ծառայություններ»)՝", cancel_kb())
 
 
 async def on_text_step(chat_id, msg: dict, state: dict):

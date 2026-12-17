@@ -38,10 +38,10 @@ def help_text() -> str:
             "🔎 <b>Որոնել</b> — գտեք ըստ բանալի բառի (վերնագիր, նկարագրություն, վայր)։ Կարող եք նաև գրել՝ "
             "<code>/search iPhone 13</code>\n\n"
             + ("🛡 Նոր հայտարարությունները հրապարակվում են ադմինի հաստատումից հետո։\n\n" if config.ADMIN_IDS else "")
-            + "📋 <b>Իմ ապրանքները</b> — խմբագրեք, փակեք կամ ջնջեք ձեր հայտարարությունները, փոխեք վաճառողի տվյալները "
+            + "📋 <b>Իմ հայտարարությունները</b> — խմբագրեք, փակեք կամ ջնջեք ձեր հայտարարությունները, փոխեք վաճառողի տվյալները "
             "և ստացեք ձեր խանութի հղումը։\n\n"
             "🏪 <b>Խանութների համար</b> — առաջին հայտարարությունից առաջ նշեք խանութի անվանումը (օր.՝ ձեր Telegram "
-            "@username-ը)։ Ձեր բոլոր ապրանքները կհավաքվեն մեկ էջում, որի հղումը կարող եք տարածել։\n\n"
+            "@username-ը)։ Ձեր բոլոր հայտարարությունները կհավաքվեն մեկ էջում, որի հղումը կարող եք տարածել։\n\n"
             f"🎁 <b>Հրավիրել</b> — ստացեք ձեր անձնական հղումը և QR կոդը։ Յուրաքանչյուր նոր օգտատիրոջ համար՝ "
             f"{points.ref_points()} միավոր։\n\n"
             "❌ Ցանկացած պահի «Չեղարկել» կամ /cancel։")
@@ -117,7 +117,7 @@ async def handle_message(msg: dict) -> None:
         return await main_menu(chat_id, WELCOME_TEXT)
     if text.startswith("/start ad_"):
         db.clear_state(chat_id)
-        await main_menu(chat_id, "🗂 Կատալոգից ընտրված ապրանքը՝")
+        await main_menu(chat_id, "🗂 Կատալոգից ընտրված հայտարարությունը՝")
         return await browse.show_ad_by_id(chat_id, text[10:])
     if text.startswith("/start ep_"):  # Mini App-ից՝ լուսանկարի փոփոխություն
         db.clear_state(chat_id)
@@ -258,7 +258,7 @@ async def handle_callback(cq: dict) -> None:
     if action == "rp":
         return await relay.start_reply(chat_id, a1, a2)
 
-    # ---- Իմ ապրանքները ----
+    # ---- Իմ հայտարարությունները ----
     if action == "ed":
         return await my_ads.open_edit_menu(chat_id, mid, a1)
     if action == "edback":

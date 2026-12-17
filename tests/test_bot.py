@@ -148,7 +148,7 @@ def test_subcategories_search_and_list(fake):
     msg(BOB, "/search samsung")
     assert "Samsung" in fake.last_text(BOB)
     cb(BOB, "cl:s:0")
-    assert "1 ապրանք" in fake.last_text(BOB)
+    assert "1 հայտարարություն" in fake.last_text(BOB)
 
 
 def test_edit_sold_and_owner_checks(fake):

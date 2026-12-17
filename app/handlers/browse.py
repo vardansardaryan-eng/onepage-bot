@@ -110,7 +110,7 @@ def list_by_ctx(chat_id, ctx: str) -> dict:
         prof = get_profile(p[1])
         return {
             "ads": [a for a in db.active_ads() if str(a["user_id"]) == p[1]],
-            "header": f"🏪 <b>{esc(prof['shop'])}</b>" if prof["type"] == "shop" else "👤 <b>Վաճառողի ապրանքները</b>",
+            "header": f"🏪 <b>{esc(prof['shop'])}</b>" if prof["type"] == "shop" else "👤 <b>Վաճառողի հայտարարությունները</b>",
             "back": None, "seller": True, "empty": "Այս վաճառողը դեռ ակտիվ հայտարարություններ չունի։",
         }
     return {"ads": [], "header": "", "back": None, "empty": "Ցուցակը հնացել է։"}
@@ -136,7 +136,7 @@ async def show_card(chat_id, ctx: str, index: int, msg=None):
         rows.append([{"text": contact_label(ad["type"]),
                       "callback_data": f"ct:{ad['id']}"}])
     if not L.get("seller"):
-        rows.append([{"text": "🏪 Խանութի բոլոր ապրանքները" if ad["seller_type"] == "shop" else "👤 Վաճառողի բոլոր ապրանքները",
+        rows.append([{"text": "🏪 Խանութի բոլոր հայտարարությունները" if ad["seller_type"] == "shop" else "👤 Վաճառողի բոլոր հայտարարությունները",
                       "callback_data": f"sl:{ad['user_id']}"}])
     last = [{"text": "📋 Ցանկով", "callback_data": f"cl:{ctx}:{index // PAGE}"}]
     if L["back"]:
@@ -165,9 +165,9 @@ async def show_list(chat_id, ctx: str, page: int, msg=None):
         lines.append(f"{start + i + 1}. <b>{esc(cut(a['title'], 60))}</b>" + (" 📷" if a["photo"] else "") + "\n"
                      f"     💵 {esc(cut(a['price'], 30))}" + (f" · {cond}" if cond else "")
                      + (f"\n     {extra}" if extra else ""))
-    text = ((L["header"] + "\n") if L["header"] else "") + f"📦 {len(ads)} ապրանք" \
+    text = ((L["header"] + "\n") if L["header"] else "") + f"📦 {len(ads)} հայտարարություն" \
         + (f" · էջ {page + 1}/{pages}" if pages > 1 else "") + "\n\n" + "\n\n".join(lines) \
-        + "\n\n👇 Սեղմեք ապրանքի վրա՝ քարտը բացելու համար"
+        + "\n\n👇 Սեղմեք հայտարարության վրա՝ քարտը բացելու համար"
     rows = [[{"text": f"{start + i + 1}. {cut(a['title'], 28)} · {cut(a['price'], 14)}",
               "callback_data": f"v:{ctx}:{start + i}"}] for i, a in enumerate(items)]
     if pages > 1:
@@ -200,7 +200,7 @@ async def start_search(chat_id, query: str):
     found = search_ads(query)
     if not found:
         return await main_menu(chat_id, f"😕 «{esc(query)}» հարցմամբ ոչինչ չի գտնվել։ Փորձեք այլ բառ։")
-    await main_menu(chat_id, f"🔎 «{esc(query)}» — գտնվել է {len(found)} ապրանք")
+    await main_menu(chat_id, f"🔎 «{esc(query)}» — գտնվել է {len(found)} հայտարարություն")
     return await show_card(chat_id, "s", 0, None)
 
 
@@ -211,7 +211,7 @@ def ad_card_kb(ad: dict, viewer_id) -> dict | None:
     if str(ad["user_id"]) != str(viewer_id):
         rows.append([{"text": contact_label(ad["type"]),
                       "callback_data": f"ct:{ad['id']}"}])
-    rows.append([{"text": "🏪 Խանութի բոլոր ապրանքները" if ad["seller_type"] == "shop" else "👤 Վաճառողի բոլոր հայտարարությունները",
+    rows.append([{"text": "🏪 Խանութի բոլոր հայտարարությունները" if ad["seller_type"] == "shop" else "👤 Վաճառողի բոլոր հայտարարությունները",
                   "callback_data": f"sl:{ad['user_id']}"}])
     return {"inline_keyboard": rows}
 

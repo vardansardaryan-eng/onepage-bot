@@ -1,4 +1,4 @@
-"""«Իմ ապրանքները»՝ դիտում, խմբագրում, փակում, ջնջում."""
+"""«Իմ հայտարարությունները»՝ դիտում, խմբագրում, փակում, ջնջում."""
 from .. import categories as cats
 from .. import config, db
 from ..texts import BTN, CONDITIONS, status_label
@@ -48,7 +48,7 @@ async def show_my_ads(chat_id, force_chat: bool = False):
     head = (f"📋 <b>Ձեր հայտարարությունները՝ {len(mine)}</b>\n✅ Ակտիվ՝ {n_active} · ⏳ Սպասող՝ {len(mine) - n_active}")
     if len(mine) > CHAT_LIST_MAX and not force_chat:
         rows.insert(1, [{"text": f"💬 Ցույց տալ չաթում ({len(mine)})", "callback_data": "myall"}])
-        return await send(chat_id, head + "\n\nՇատ ապրանքներ ունենալու դեպքում ավելի հարմար է կառավարել Mini App-ում՝ "
+        return await send(chat_id, head + "\n\nՇատ հայտարարություններ ունենալու դեպքում ավելի հարմար է կառավարել Mini App-ում՝ "
                                    "որոնմամբ, ֆիլտրերով և խմբագրմամբ 👇", {"inline_keyboard": rows})
     for ad in mine:
         await send_ad(chat_id, ad, owner_kb(ad["id"]), f"<b>{status_label(ad['status'])}</b>")

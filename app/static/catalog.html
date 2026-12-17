@@ -79,7 +79,7 @@
   .tabs { display: flex; gap: 6px; margin-bottom: 10px; background: var(--chip); padding: 4px; border-radius: 12px; }
   .tabs button { flex: 1; border: 0; padding: 8px; border-radius: 9px; background: transparent; color: var(--text); font-size: 14px; font-weight: 600; }
   .tabs button.on { background: var(--card); box-shadow: var(--shadow); color: var(--accent); }
-  /* Իմ ապրանքները */
+  /* Իմ հայտարարությունները */
   #myList { padding: 10px 12px 24px; display: flex; flex-direction: column; gap: 10px; }
   .myitem { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 10px; display: grid;
             grid-template-columns: 72px minmax(0, 1fr); gap: 10px; min-width: 0; }
@@ -108,14 +108,14 @@
   <div class="top"><h1 id="htitle">🗂 Կատալոգ</h1><span id="count"></span></div>
   <div class="tabs" id="tabs" hidden>
     <button type="button" data-tab="cat" class="on">🗂 Կատալոգ</button>
-    <button type="button" data-tab="my">📋 Իմ ապրանքները</button>
+    <button type="button" data-tab="my">📋 Իմ հայտարարությունները</button>
   </div>
   <div id="myControls" hidden>
-    <input id="myq" type="search" placeholder="🔎 Որոնել իմ ապրանքներում…" autocomplete="off">
+    <input id="myq" type="search" placeholder="🔎 Որոնել իմ հայտարարություններում…" autocomplete="off">
     <div id="mychips" class="chips"></div>
   </div>
   <div id="catControls">
-  <input id="q" type="search" placeholder="🔎 Որոնել ապրանք, խանութ, վայր…" autocomplete="off">
+  <input id="q" type="search" placeholder="🔎 Որոնել՝ անվանում, խանութ, վայր…" autocomplete="off">
   <div id="cats" class="chips"></div>
   <div id="subs" class="chips" hidden></div>
   <div class="filters">
@@ -133,7 +133,7 @@
       <option value="desc">Գին ↓</option>
     </select>
   </div>
-  <div id="sellerbar" class="sellerbar" hidden><span id="sellername"></span><button id="clearseller" type="button">✕ Բոլոր ապրանքները</button></div>
+  <div id="sellerbar" class="sellerbar" hidden><span id="sellername"></span><button id="clearseller" type="button">✕ Բոլորը</button></div>
   </div>
 </header>
 
@@ -258,7 +258,7 @@ function chip(id, name, n, on, kind) {
 function render() {
   renderChips();
   const list = filtered();
-  $('count').textContent = list.length + ' ապրանք';
+  $('count').textContent = list.length + ' հայտարարություն';
   const items = list.slice(0, S.shown);
   $('grid').innerHTML = items.map(function (a) {
     const badges = (DATA.conds[a.cn] ? '<span class="badge">' + esc(DATA.conds[a.cn]) + '</span>' : '') +
@@ -323,14 +323,14 @@ function openAd(id) {
       '<div class="row">🆔 ' + esc(a.id) + (date ? ' · 📅 ' + esc(date) : '') + '</div>' +
     '</div>' +
     '<a class="btn" id="contactbtn" href="' + link + '" target="_blank">📞 Կապվել ' + (CONTACT[a.ty] || 'հեղինակի') + ' հետ (բոտում)</a>' +
-    '<button class="btn sec" type="button" id="sellerbtn">' + (a.st === 'shop' ? '🏪 Խանութի բոլոր ապրանքները' : '👤 Վաճառողի բոլոր ապրանքները') + '</button>';
+    '<button class="btn sec" type="button" id="sellerbtn">' + (a.st === 'shop' ? '🏪 Խանութի բոլոր հայտարարությունները' : '👤 Վաճառողի բոլոր հայտարարությունները') + '</button>';
   $('sheet').hidden = false;
   $('closebtn').onclick = closeAd;
   $('contactbtn').onclick = function (e) {
     if (TG && TG.openTelegramLink && TG.initData) { e.preventDefault(); TG.openTelegramLink(link); }
   };
   $('sellerbtn').onclick = function () {
-    const label = a.st === 'shop' && a.sh ? '🏪 ' + a.sh : '👤 Վաճառողի ապրանքները';
+    const label = a.st === 'shop' && a.sh ? '🏪 ' + a.sh : '👤 Վաճառողի հայտարարությունները';
     S.seller = a.u;
     S.cat = 'all'; S.sub = 'all'; S.type = 'all'; S.cond = 'all'; S.q = '';
     $('q').value = ''; $('type').value = 'all'; $('cond').value = 'all';
@@ -340,7 +340,7 @@ function openAd(id) {
     $('htitle').textContent = label;
     closeAd(); render(); window.scrollTo(0, 0);
     const n = DATA.ads.filter(function (x) { return x.u === a.u; }).length;
-    toast(label + ' — ' + n + ' ապրանք');
+    toast(label + ' — ' + n + ' հայտարարություն');
   };
   if (a.ph) setImg($('bigimg'), imgUrl(a.id, true));
 }
@@ -374,7 +374,7 @@ $('clearseller').addEventListener('click', function () {
   S.seller = null; $('sellerbar').hidden = true; $('htitle').textContent = '🗂 Կատալոգ'; S.shown = PAGE; render();
 });
 
-// ===================== Իմ ապրանքները =====================
+// ===================== Իմ հայտարարությունները =====================
 const INIT = TG && TG.initData ? TG.initData : '';
 const ST = { active: '✅ Ակտիվ', pending: '⏳ Սպասում է հաստատման', closed: '🔒 Փակված', rejected: '❌ Մերժված' };
 let MY = null;
@@ -391,7 +391,7 @@ function api(path, opts) {
   opts.headers = { 'X-Init-Data': INIT, 'Content-Type': 'application/json' };
   return fetch(path, opts).then(function (r) {
     return r.json().catch(function () { return {}; }).then(function (j) {
-      if (!r.ok) throw new Error(j.error === 'auth' ? 'Բացեք էջը բոտի «Իմ ապրանքները» կոճակից։' : (j.error || 'Սխալ'));
+      if (!r.ok) throw new Error(j.error === 'auth' ? 'Բացեք էջը բոտի «Իմ հայտարարությունները» կոճակից։' : (j.error || 'Սխալ'));
       return j;
     });
   });
@@ -405,7 +405,7 @@ function setTab(t) {
   const my = t === 'my';
   $('catControls').hidden = my; $('catView').hidden = my;
   $('myControls').hidden = !my; $('myView').hidden = !my;
-  $('htitle').textContent = my ? '📋 Իմ ապրանքները' : '🗂 Կատալոգ';
+  $('htitle').textContent = my ? '📋 Իմ հայտարարությունները' : '🗂 Կատալոգ';
   if (my) { if (!MY) loadMy(); else renderMy(); }
   else if (catalogDirty) loadCatalog().then(render, render); else render();
   window.scrollTo(0, 0);
@@ -508,7 +508,7 @@ function openEdit(a) {
       return '<option value="' + c[0] + '"' + (c[0] === (a.cn || '') ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; }).join('') + '</select></label>' +
     '<label>Բաժին<select id="f_c">' + catOpts.map(function (c) {
       return '<option value="' + esc(c.id) + '"' + (c.id === a.c ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>' +
-    (MY.moderation ? '<div class="hint">ℹ️ Անվանման, նկարագրության կամ բաժնի փոփոխությունից հետո ապրանքը կրկին կուղարկվի մոդերացիայի։ Գինը, վայրը և վիճակը փոխվում են անմիջապես։</div>' : '') +
+    (MY.moderation ? '<div class="hint">ℹ️ Անվանման, նկարագրության կամ բաժնի փոփոխությունից հետո հայտարարությունը կրկին կուղարկվի մոդերացիայի։ Գինը, վայրը և վիճակը փոխվում են անմիջապես։</div>' : '') +
     '<button class="btn" type="button" id="savebtn">💾 Պահպանել</button>' +
     (DATA.bot ? '<button class="btn sec" type="button" id="photobtn">📷 Փոխել լուսանկարը (բոտում)</button>' : '') +
     '</div>';
