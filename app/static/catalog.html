@@ -121,8 +121,6 @@
   <div class="filters">
     <select id="type">
       <option value="all">Բոլորը</option>
-      <option value="sell">💰 Վաճառք</option>
-      <option value="buy">🛒 Գնում</option>
     </select>
     <select id="cond">
       <option value="all">Վիճակ</option>
@@ -180,12 +178,21 @@ function catLabel(catId) {
   return p ? p.name + ' › ' + c.name : c.name;
 }
 
+function adCat(a) { return catLabel(a.c) + (a.cc ? ' › ✍️ ' + a.cc : ''); }
+const CONTACT = { sell: 'վաճառողի', buy: 'գնորդի', rent: 'վարձատուի', rentw: 'հեղինակի' };
 function prepare() {
+  // տեսակների ընտրացանկը՝ սերվերից (վաճառք, գնում, վարձակալություն…)
+  const sel = $('type');
+  if (sel.options.length === 1) {
+    Object.keys(DATA.types).forEach(function (k) {
+      const o = document.createElement('option'); o.value = k; o.textContent = DATA.types[k]; sel.appendChild(o);
+    });
+  }
   catById = {};
   DATA.cats.forEach(function (c) { catById[c.id] = c; });
   // Որոնման համար նախապես պատրաստված տեքստ
   DATA.ads.forEach(function (a) {
-    a._hay = norm([a.t, a.d, a.l, a.p, a.sh, catLabel(a.c), DATA.conds[a.cn] || ''].join(' '));
+    a._hay = norm([a.t, a.d, a.l, a.p, a.sh, adCat(a), DATA.conds[a.cn] || '', DATA.types[a.ty] || ''].join(' '));
     a._price = priceNum(a.p);
     a.dt = Date.parse(a.dt) || 0;
   });
@@ -255,7 +262,7 @@ function render() {
   const items = list.slice(0, S.shown);
   $('grid').innerHTML = items.map(function (a) {
     const badges = (DATA.conds[a.cn] ? '<span class="badge">' + esc(DATA.conds[a.cn]) + '</span>' : '') +
-      (a.ty === 'buy' ? '<span class="badge">🛒 Գնում</span>' : '');
+      (a.ty !== 'sell' && DATA.types[a.ty] ? '<span class="badge">' + esc(DATA.types[a.ty]) + '</span>' : '');
     return '<div class="card" data-id="' + esc(a.id) + '">' +
       (a.ph ? '<div class="img loading" data-img="' + esc(a.id) + '"></div>'
             : '<div class="img nophoto">Նկար չկա</div>') +
@@ -306,7 +313,7 @@ function openAd(id) {
     '<button class="close" type="button" id="closebtn">✕</button>' +
     (a.ph ? '<div class="img loading" id="bigimg"></div>' : '') +
     '<div class="inner">' +
-      '<div class="row">' + esc(DATA.types[a.ty] || '') + ' · ' + esc(catLabel(a.c)) + '</div>' +
+      '<div class="row">' + esc(DATA.types[a.ty] || '') + ' · ' + esc(adCat(a)) + '</div>' +
       '<h2>' + esc(a.t) + '</h2>' +
       '<div class="price">' + esc(a.p) + '</div>' +
       (DATA.conds[a.cn] ? '<div class="row">🏷 ' + esc(DATA.conds[a.cn]) + '</div>' : '') +
@@ -315,7 +322,7 @@ function openAd(id) {
       '<div class="desc">' + esc(a.d) + '</div>' +
       '<div class="row">🆔 ' + esc(a.id) + (date ? ' · 📅 ' + esc(date) : '') + '</div>' +
     '</div>' +
-    '<a class="btn" id="contactbtn" href="' + link + '" target="_blank">📞 Կապվել ' + (a.ty === 'buy' ? 'գնորդի' : 'վաճառողի') + ' հետ (բոտում)</a>' +
+    '<a class="btn" id="contactbtn" href="' + link + '" target="_blank">📞 Կապվել ' + (CONTACT[a.ty] || 'հեղինակի') + ' հետ (բոտում)</a>' +
     '<button class="btn sec" type="button" id="sellerbtn">' + (a.st === 'shop' ? '🏪 Խանութի բոլոր ապրանքները' : '👤 Վաճառողի բոլոր ապրանքները') + '</button>';
   $('sheet').hidden = false;
   $('closebtn').onclick = closeAd;
@@ -412,7 +419,7 @@ function myFiltered() {
   const words = norm(MYS.q).split(/\s+/).filter(Boolean);
   return MY.ads.filter(function (a) {
     if (MYS.status !== 'all' && a.s !== MYS.status) return false;
-    const hay = norm([a.t, a.d, a.p, a.l, catLabel(a.c)].join(' '));
+    const hay = norm([a.t, a.d, a.p, a.l, adCat(a)].join(' '));
     return words.every(function (w) { return hay.indexOf(w) !== -1; });
   });
 }
@@ -437,7 +444,7 @@ function renderMy() {
     return '<div class="myitem" data-id="' + esc(a.id) + '">' +
       (a.ph ? '<div class="img loading" data-myimg="' + esc(a.id) + '"></div>' : '<div class="img nophoto">Նկար չկա</div>') +
       '<div><div class="title">' + esc(a.t) + '</div><div class="price">' + esc(a.p) + '</div>' +
-      '<div class="meta"><span class="st st-' + a.s + '">' + esc(ST[a.s] || a.s) + '</span>' + esc(catLabel(a.c)) + '</div>' +
+      '<div class="meta"><span class="st st-' + a.s + '">' + esc(ST[a.s] || a.s) + '</span>' + esc(adCat(a)) + '</div>' +
       (a.s === 'rejected' && a.n ? '<div class="note">Պատճառ՝ ' + esc(a.n) + '</div>' : '') + '</div>' +
       '<div class="acts">' +
         '<button class="b-edit" data-act="edit">✏️ Խմբագրել</button>' +
@@ -487,9 +494,9 @@ function leafCats() {
 }
 function openEdit(a) {
   const conds = [['', '— չնշել —'], ['new', DATA.conds.new], ['used', DATA.conds.used]];
-  if (a.ty === 'buy') conds.push(['any', DATA.conds.any]);
+  if (a.ty === 'buy' || a.ty === 'rentw') conds.push(['any', DATA.conds.any]);
   const catOpts = leafCats();
-  if (!catOpts.some(function (c) { return c.id === a.c; })) catOpts.unshift({ id: a.c, name: catLabel(a.c) || a.c });
+  if (a.cc || !catOpts.some(function (c) { return c.id === a.c; })) catOpts.unshift({ id: a.c, name: adCat(a) || a.c });
   $('panel').innerHTML =
     '<button class="close" type="button" id="closebtn">✕</button>' +
     '<div class="form"><h2>✏️ Խմբագրում</h2>' +

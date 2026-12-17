@@ -1,0 +1,126 @@
+ID,Անվանում,Ակտիվ,Ծնող (ID)
+realty,🏠 Անշարժ գույք,TRUE,
+realty_apart,🏢 Բնակարաններ,TRUE,realty
+realty_house,🏡 Առանձնատներ և տներ,TRUE,realty
+realty_dacha,🌳 Ամառանոցներ,TRUE,realty
+realty_land,🗺 Հողատարածքներ,TRUE,realty
+realty_comm,🏬 Կոմերցիոն տարածքներ,TRUE,realty
+realty_office,💼 Գրասենյակներ,TRUE,realty
+realty_garage,🅿️ Ավտոտնակներ և կայանատեղեր,TRUE,realty
+realty_daily,🛏 Օրավարձով բնակարաններ,TRUE,realty
+realty_new,🏗 Նորակառույցներ,TRUE,realty
+realty_abroad,🌍 Անշարժ գույք արտերկրում,TRUE,realty
+auto,🚗 Տրանսպորտ,TRUE,
+auto_cars,🚗 Մարդատար մեքենաներ,TRUE,auto
+auto_moto,🏍 Մոտոցիկլներ և սկուտերներ,TRUE,auto
+auto_trucks,🚚 Բեռնատարներ և ավտոբուսներ,TRUE,auto
+auto_special,🚜 Հատուկ տեխնիկա,TRUE,auto
+auto_parts,🔧 Պահեստամասեր,TRUE,auto
+auto_tires,🛞 Անվադողեր և անվահեծեր,TRUE,auto
+auto_acc,🎛 Ավտոաքսեսուարներ,TRUE,auto
+auto_water,🚤 Ջրային տրանսպորտ,TRUE,auto
+phones,📱 Հեռախոսներ և աքսեսուարներ,TRUE,
+phones_mobile,📱 Բջջային հեռախոսներ,TRUE,phones
+phones_acc,🎧 Աքսեսուարներ,TRUE,phones
+phones_watch,⌚ Խելացի ժամացույցներ,TRUE,phones
+phones_parts,🔩 Պահեստամասեր,TRUE,phones
+electronics,💻 Էլեկտրոնիկա և տեխնիկա,TRUE,
+el_laptops,💻 Նոութբուքեր,TRUE,electronics
+el_pc,🖥 Համակարգիչներ և բաղադրիչներ,TRUE,electronics
+el_tablets,📲 Պլանշետներ,TRUE,electronics
+el_tv,📺 Հեռուստացույցներ և աուդիո,TRUE,electronics
+el_photo,📷 Ֆոտո և վիդեո,TRUE,electronics
+el_games,🎮 Խաղային կոնսոլներ,TRUE,electronics
+el_appliances,🧺 Կենցաղային տեխնիկա,TRUE,electronics
+el_kitchen,🍳 Խոհանոցային տեխնիկա,TRUE,electronics
+el_climate,❄️ Կլիմայական տեխնիկա,TRUE,electronics
+el_network,📡 Ցանցային սարքավորումներ,TRUE,electronics
+home,🏡 Տուն և այգի,TRUE,
+home_furniture,🛋 Կահույք,TRUE,home
+home_decor,🖼 Ինտերիեր և դեկոր,TRUE,home
+home_kitchen,🍽 Սպասք և խոհանոց,TRUE,home
+home_textile,🛏 Տեքստիլ,TRUE,home
+home_garden,🌱 Այգի և բանջարանոց,TRUE,home
+home_plants,🪴 Բույսեր,TRUE,home
+home_build,🧱 Շինանյութեր,TRUE,home
+home_plumbing,🚿 Սանտեխնիկա,TRUE,home
+home_light,💡 Լուսավորություն,TRUE,home
+tools,🛠 Սարքավորումներ և գործիքներ,TRUE,
+tools_power,🔌 Էլեկտրագործիքներ,TRUE,tools
+tools_hand,🔨 Ձեռքի գործիքներ,TRUE,tools
+tools_business,🏭 Բիզնեսի սարքավորումներ,TRUE,tools
+tools_agro,🚜 Գյուղտեխնիկա,TRUE,tools
+tools_medical,🩺 Բժշկական սարքավորումներ,TRUE,tools
+clothes,👗 Հագուստ և կոշիկ,TRUE,
+clothes_women,👗 Կանացի հագուստ,TRUE,clothes
+clothes_men,👔 Տղամարդու հագուստ,TRUE,clothes
+clothes_shoes,👟 Կոշիկ,TRUE,clothes
+clothes_bags,👜 Պայուսակներ և աքսեսուարներ,TRUE,clothes
+clothes_watches,⌚ Ժամացույցներ,TRUE,clothes
+jewelry,💍 Բիժուտերիա և զարդեր,TRUE,
+jewelry_gold,🥇 Ոսկյա զարդեր,TRUE,jewelry
+jewelry_silver,🥈 Արծաթյա զարդեր,TRUE,jewelry
+jewelry_bij,📿 Բիժուտերիա,TRUE,jewelry
+jewelry_hand,✨ Ձեռագործ զարդեր,TRUE,jewelry
+beauty,💄 Գեղեցկություն և առողջություն,TRUE,
+beauty_cosm,💄 Կոսմետիկա,TRUE,beauty
+beauty_perfume,🌸 Օծանելիք,TRUE,beauty
+beauty_care,🧴 Խնամքի միջոցներ,TRUE,beauty
+beauty_health,💊 Առողջություն,TRUE,beauty
+beauty_services,💅 Գեղեցկության ծառայություններ,TRUE,beauty
+kids,🧸 Մանկական ապրանքներ,TRUE,
+kids_clothes,👶 Մանկական հագուստ,TRUE,kids
+kids_toys,🧸 Խաղալիքներ,TRUE,kids
+kids_strollers,🚼 Մանկասայլակներ,TRUE,kids
+kids_furniture,🛏 Մանկական կահույք,TRUE,kids
+kids_school,🎒 Դպրոցական պարագաներ,TRUE,kids
+sport,⚽ Սպորտ և հանգիստ,TRUE,
+sport_goods,🏋️ Սպորտային ապրանքներ,TRUE,sport
+sport_bikes,🚲 Հեծանիվներ,TRUE,sport
+sport_tourism,🏕 Տուրիզմ և ճամբարային,TRUE,sport
+sport_fishing,🎣 Որս և ձկնորսություն,TRUE,sport
+sport_hotels,🏨 Հյուրանոցներ և հյուրատներ,TRUE,sport
+sport_tours,✈️ Տուրիստական գործակալություններ,TRUE,sport
+sport_tickets,🎟 Տոմսեր և միջոցառումներ,TRUE,sport
+hobby,🎨 Հոբբի և ժամանց,TRUE,
+hobby_books,📚 Գրքեր,TRUE,hobby
+hobby_music,🎸 Երաժշտական գործիքներ,TRUE,hobby
+hobby_art,🎨 Արվեստ և ձեռարվեստ,TRUE,hobby
+hobby_collect,🪙 Կոլեկցիաներ,TRUE,hobby
+hobby_games,🎲 Սեղանի խաղեր,TRUE,hobby
+animals,🐾 Կենդանիներ,TRUE,
+animals_dogs,🐕 Շներ,TRUE,animals
+animals_cats,🐈 Կատուներ,TRUE,animals
+animals_birds,🦜 Թռչուններ,TRUE,animals
+animals_fish,🐠 Ակվարիում,TRUE,animals
+animals_farm,🐄 Գյուղատնտեսական կենդանիներ,TRUE,animals
+animals_goods,🦴 Կենդանիների ապրանքներ,TRUE,animals
+food,🍎 Սնունդ և խմիչք,TRUE,
+food_home,🥧 Տնական սնունդ,TRUE,food
+food_farm,🥕 Մրգեր և բանջարեղեն,TRUE,food
+food_drinks,🍷 Խմիչքներ,TRUE,food
+food_sweets,🍰 Քաղցրավենիք,TRUE,food
+gifts,🎁 Նվերներ,TRUE,
+gifts_sets,🎁 Նվերների հավաքածուներ,TRUE,gifts
+gifts_flowers,💐 Ծաղիկներ,TRUE,gifts
+gifts_cert,🎫 Նվեր-քարտեր,TRUE,gifts
+gifts_hand,🧶 Ձեռագործ նվերներ,TRUE,gifts
+services,🛎 Ծառայություններ,TRUE,
+serv_repair,🔧 Վերանորոգում և շինարարություն,TRUE,services
+serv_clean,🧹 Մաքրման ծառայություններ,TRUE,services
+serv_transport,🚛 Բեռնափոխադրում և տեղափոխություն,TRUE,services
+serv_edu,🎓 Կրթություն և դասընթացներ,TRUE,services
+serv_it,💻 IT և դիզայն,TRUE,services
+serv_events,🎉 Միջոցառումների կազմակերպում,TRUE,services
+serv_legal,⚖️ Իրավաբանական և հաշվապահական,TRUE,services
+serv_auto,🚗 Ավտոծառայություններ,TRUE,services
+serv_other,🛠 Այլ ծառայություններ,TRUE,services
+jobs,💼 Աշխատանք,TRUE,
+jobs_vacancy,📢 Թափուր աշխատատեղեր,TRUE,jobs
+jobs_resume,📄 Ռեզյումեներ,TRUE,jobs
+jobs_parttime,⏱ Կես դրույք և առցանց,TRUE,jobs
+business,🏭 Բիզնես,TRUE,
+biz_sale,🏪 Պատրաստի բիզնես,TRUE,business
+biz_partner,🤝 Գործընկերություն և ներդրումներ,TRUE,business
+biz_wholesale,📦 Մեծածախ,TRUE,business
+other,📦 Այլ,TRUE,

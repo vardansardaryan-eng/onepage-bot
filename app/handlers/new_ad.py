@@ -1,7 +1,7 @@
 """Նոր հայտարարության տեղադրում."""
 from .. import categories as cats
 from .. import config, db
-from ..texts import BTN, CONDITIONS, TYPES
+from ..texts import BTN, CONDITIONS, RENT_TYPES, TYPE_ACTIONS, TYPES
 from ..ui import cancel_kb, category_kb, edit_or_send, esc, main_menu, remove_keyboard, send, send_ad
 from .profile import ask_seller_type, get_profile
 
@@ -20,16 +20,30 @@ async def start_new_ad(chat_id):
     db.set_state(chat_id, {"step": "type", "data": {}})
     await send(chat_id, "Նոր հայտարարություն 📝", cancel_kb())
     return await send(chat_id, "Ի՞նչ եք ուզում անել՝", {"inline_keyboard": [
-        [{"text": "💰 Վաճառել", "callback_data": "nt:sell"}],
-        [{"text": "🛒 Գնել (գնման հայտ)", "callback_data": "nt:buy"}],
+        [{"text": TYPE_ACTIONS["sell"], "callback_data": "nt:sell"}, {"text": TYPE_ACTIONS["buy"], "callback_data": "nt:buy"}],
+        [{"text": TYPE_ACTIONS["rent"], "callback_data": "nt:rent"}, {"text": TYPE_ACTIONS["rentw"], "callback_data": "nt:rentw"}],
     ]})
+
+
+CUSTOM_BTN = "✍️ Իմ բաժինը չկա՝ գրել ձեռքով"
+CUSTOM_SUB_BTN = "✍️ Այլ՝ գրել ձեռքով"
+
+
+def pick_kb(prefix: str, parent: str | None = None, custom_cb: str | None = None, back_cb: str | None = None) -> dict:
+    """Բաժնի ընտրություն + «գրել ձեռքով» + «հետ»."""
+    kb = category_kb(prefix, parent=parent)
+    if custom_cb:
+        kb["inline_keyboard"].append([{"text": CUSTOM_SUB_BTN if parent else CUSTOM_BTN, "callback_data": custom_cb}])
+    if back_cb:
+        kb["inline_keyboard"].append([{"text": "⬅️ Հետ", "callback_data": back_cb}])
+    return kb
 
 
 async def on_type(chat_id, message_id, ad_type: str):
     if ad_type not in TYPES:
         return
     db.set_state(chat_id, {"step": "category", "data": {"type": ad_type}})
-    return await edit_or_send(chat_id, message_id, "Ընտրեք բաժինը՝", category_kb("nc"))
+    return await edit_or_send(chat_id, message_id, f"{TYPES[ad_type]}\n\nԸնտրեք բաժինը՝", pick_kb("nc", custom_cb="ncx:root"))
 
 
 async def on_category(chat_id, message_id, cid: str):
@@ -37,14 +51,51 @@ async def on_category(chat_id, message_id, cid: str):
     if not st or "data" not in st:
         return await start_new_ad(chat_id)
     if cid == "root":
-        return await edit_or_send(chat_id, message_id, "Ընտրեք բաժինը՝", category_kb("nc"))
+        return await edit_or_send(chat_id, message_id, "Ընտրեք բաժինը՝", pick_kb("nc", custom_cb="ncx:root"))
     if cats.has_children(cid):
-        kb = category_kb("nc", parent=cid)
-        kb["inline_keyboard"].append([{"text": "⬅️ Հետ", "callback_data": "nc:root"}])
-        return await edit_or_send(chat_id, message_id, f"<b>{esc(cats.name(cid))}</b>\n\nԸնտրեք ենթաբաժինը՝", kb)
+        return await edit_or_send(chat_id, message_id, f"<b>{esc(cats.name(cid))}</b>\n\nԸնտրեք ենթաբաժինը՝",
+                                  pick_kb("nc", cid, custom_cb=f"ncx:{cid}", back_cb="nc:root"))
     if not cats.is_active(cid):
-        return await edit_or_send(chat_id, message_id, "Այս բաժինն այլևս հասանելի չէ։ Ընտրեք այլ բաժին՝", category_kb("nc"))
+        return await edit_or_send(chat_id, message_id, "Այս բաժինն այլևս հասանելի չէ։ Ընտրեք այլ բաժին՝",
+                                  pick_kb("nc", custom_cb="ncx:root"))
     st["data"]["category"] = cid
+    st["data"]["custom_cat"] = ""
+    return await ask_condition(chat_id, message_id, st)
+
+
+async def on_custom_category(chat_id, message_id, parent: str):
+    """«Գրել ձեռքով»՝ երբ ցանկում չկա համապատասխան բաժին/ենթաբաժին."""
+    st = db.get_state(chat_id)
+    if not st or "data" not in st:
+        return await start_new_ad(chat_id)
+    st["data"]["category"] = parent if parent != "root" and cats.get(parent) else "other"
+    st["step"] = "custom_cat"
+    db.set_state(chat_id, st)
+    where = f" «{cats.name(parent)}» բաժնում" if parent != "root" and cats.get(parent) else ""
+    await edit_or_send(chat_id, message_id, f"✍️ Ձեռքով բաժին{where}")
+    return await send(chat_id, "Գրեք, թե ինչ բաժնի է վերաբերում ձեր հայտարարությունը "
+                               "(օր.՝ «Ձկնորսական պարագաներ», «Ծննդյան տորթեր»)՝\n\n"
+                               "ℹ️ Ադմինը կարող է այն ավելացնել որպես նոր բաժին բոլորի համար։", cancel_kb())
+
+
+async def on_custom_text(chat_id, text: str, state: dict):
+    name = (text or "").strip()
+    if not 2 <= len(name) <= 40:
+        return await send(chat_id, "Բաժնի անվանումը պետք է լինի 2–40 նիշ։ Փորձեք կրկին՝")
+    state["data"]["custom_cat"] = name
+    return await ask_condition(chat_id, None, state)
+
+
+async def ask_condition(chat_id, message_id, st: dict):
+    d = st["data"]
+    label = cats.name(d["category"]) + (f" › ✍️ {esc(d['custom_cat'])}" if d.get("custom_cat") else "")
+    if d["type"] in RENT_TYPES:  # վարձակալության դեպքում վիճակը չենք հարցնում
+        d["condition"] = ""
+        st["step"] = "title"
+        db.set_state(chat_id, st)
+        await edit_or_send(chat_id, message_id, f"{TYPES[d['type']]} · {label}")
+        return await send(chat_id, "✏️ Գրեք վերնագիրը (օր.՝ «2 սենյականոց բնակարան Կենտրոնում» կամ «Toyota Camry, 2018»)՝",
+                          cancel_kb())
     st["step"] = "condition"
     db.set_state(chat_id, st)
     rows = [[{"text": CONDITIONS["new"], "callback_data": "nd:new"},
@@ -52,9 +103,8 @@ async def on_category(chat_id, message_id, cid: str):
     if st["data"]["type"] == "buy":
         rows.append([{"text": CONDITIONS["any"], "callback_data": "nd:any"}])
     rows.append([{"text": BTN.SKIP, "callback_data": "nd:skip"}])
-    q = "Ապրանքի ցանկալի վիճակը՝" if st["data"]["type"] == "buy" else "Ապրանքի վիճակը՝"
-    return await edit_or_send(chat_id, message_id, f"{TYPES[st['data']['type']]} · {cats.name(cid)}\n\n{q}",
-                              {"inline_keyboard": rows})
+    q = "Ապրանքի ցանկալի վիճակը՝" if d["type"] == "buy" else "Ապրանքի վիճակը՝"
+    return await edit_or_send(chat_id, message_id, f"{TYPES[d['type']]} · {label}\n\n{q}", {"inline_keyboard": rows})
 
 
 async def on_condition(chat_id, message_id, cond: str):
@@ -65,7 +115,8 @@ async def on_condition(chat_id, message_id, cond: str):
     st["step"] = "title"
     db.set_state(chat_id, st)
     d = st["data"]
-    await edit_or_send(chat_id, message_id, f"{TYPES[d['type']]} · {cats.name(d['category'])}"
+    label = cats.name(d["category"]) + (f" › ✍️ {esc(d['custom_cat'])}" if d.get("custom_cat") else "")
+    await edit_or_send(chat_id, message_id, f"{TYPES[d['type']]} · {label}"
                        + (f" · {CONDITIONS[d['condition']]}" if d["condition"] else ""))
     return await send(chat_id, "✏️ Գրեք ապրանքի անվանումը (օր.՝ «iPhone 13, 128GB» կամ «Արծաթե ականջօղեր»)՝", cancel_kb())
 
@@ -85,7 +136,12 @@ async def on_text_step(chat_id, msg: dict, state: dict):
             return await send(chat_id, "Նկարագրությունը պետք է լինի 5–700 նիշ։ Փորձեք կրկին։")
         d["description"], state["step"] = text, "price"
         db.set_state(chat_id, state)
-        return await send(chat_id, "💵 Նշեք գինը (օր.՝ 45 000 ֏ կամ «Պայմանագրային»)՝", cancel_kb())
+        prompt = {
+            "rent": "💵 Նշեք վարձավճարը (օր.՝ «ամսական 250 000 ֏», «օրական 20 000 ֏»)՝",
+            "rentw": "💵 Նշեք ձեր բյուջեն (օր.՝ «մինչև 200 000 ֏ ամսական»)՝",
+            "buy": "💵 Նշեք ձեր բյուջեն (օր.՝ «մինչև 300 000 ֏» կամ «Պայմանագրային»)՝",
+        }.get(d["type"], "💵 Նշեք գինը (օր.՝ 45 000 ֏ կամ «Պայմանագրային»)՝")
+        return await send(chat_id, prompt, cancel_kb())
     if step == "price":
         if not text or len(text) > 50:
             return await send(chat_id, "Գինը նշեք մինչև 50 նիշով։")
@@ -135,6 +191,7 @@ async def publish(chat_id, frm: dict, message_id):
         "type": d["type"], "category": d["category"], "title": d["title"], "description": d["description"],
         "price": d["price"], "location": d["location"], "photo": d.get("photo", ""), "thumb": d.get("thumb", ""),
         "condition": d.get("condition", ""), "status": "pending" if needs_mod else "active",
+        "custom_cat": d.get("custom_cat", ""),
         "seller_type": prof["type"], "shop": prof["shop"],
     })
     db.clear_state(chat_id)

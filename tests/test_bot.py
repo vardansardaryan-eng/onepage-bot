@@ -85,7 +85,7 @@ def buttons(kb):
     return [b.get("callback_data") or b.get("text") for row in kb.get("inline_keyboard", []) for b in row]
 
 
-def create_ad(uid, title="iPhone 13 Pro", cat="phones", photo=True):
+def create_ad(uid, title="iPhone 13 Pro", cat="phones_mobile", photo=True):
     msg(uid, "➕ Տեղադրել հայտարարություն")
     if db.get_user(uid)["seller_type"] == "":
         cb(uid, "pt:shop:newad")
@@ -138,7 +138,7 @@ def test_new_ad_moderation_and_browse(fake):
 def test_subcategories_search_and_list(fake):
     msg(ADMIN, "/start")
     create_ad(ADMIN, "Հյուրատուն Դիլիջանում", "sport_hotels", photo=False)
-    create_ad(ADMIN, "Samsung S23", "phones", photo=False)
+    create_ad(ADMIN, "Samsung S23", "phones_mobile", photo=False)
     assert all(a["status"] == "active" for a in db.active_ads())  # ադմինը՝ առանց մոդերացիայի
     cb(BOB, "bc:sport")
     assert "bcx:sport" in buttons(fake.last_kb(BOB))
@@ -152,7 +152,7 @@ def test_subcategories_search_and_list(fake):
 
 
 def test_edit_sold_and_owner_checks(fake):
-    ad = create_ad(ADMIN, "Ականջօղ", "jewelry", photo=False)
+    ad = create_ad(ADMIN, "Ականջօղ", "jewelry_silver", photo=False)
     cb(ADMIN, f"ef:{ad['id']}:price")
     msg(ADMIN, "9000 ֏")
     assert db.get_ad(ad["id"])["price"] == "9000 ֏"
@@ -224,7 +224,7 @@ def test_import_from_sheets(fake):
 
 def test_web_endpoints(fake, monkeypatch):
     from app import web
-    create_ad(ADMIN, "Նվերների տուփ", "gifts")
+    create_ad(ADMIN, "Նվերների տուփ", "gifts_sets")
 
     async def fake_download(file_id):
         return b"\xff\xd8JPEG" + file_id.encode()
@@ -292,9 +292,9 @@ def _signed_init(user_id, token="TEST:TOKEN"):
 
 def test_my_ads_api(fake):
     from app import web
-    a1 = create_ad(ALICE, "Ականջօղ արծաթ", "jewelry", photo=False)
+    a1 = create_ad(ALICE, "Ականջօղ արծաթ", "jewelry_silver", photo=False)
     cb(ADMIN, f"mok:{a1['id']}")
-    create_ad(BOB, "Ուրիշի ապրանք", "gifts", photo=False)
+    create_ad(BOB, "Ուրիշի ապրանք", "gifts_sets", photo=False)
 
     async def call(method, path, body=None, init=None):
         sent = []
@@ -342,7 +342,7 @@ def test_my_ads_api(fake):
 
 def test_my_ads_bot_many(fake):
     for i in range(7):
-        create_ad(ADMIN, f"Ապրանք {i}", "gifts", photo=False)
+        create_ad(ADMIN, f"Ապրանք {i}", "gifts_sets", photo=False)
     n = len(fake.sent(ADMIN, "sendPhoto")) + len(fake.sent(ADMIN, "sendMessage"))
     msg(ADMIN, "📋 Իմ ապրանքները")
     kb = fake.last_kb(ADMIN)
@@ -355,7 +355,7 @@ def test_my_ads_bot_many(fake):
 
 
 def test_my_ads_buttons_after_cards(fake):
-    create_ad(ADMIN, "Ապրանք Ա", "gifts", photo=False)
+    create_ad(ADMIN, "Ապրանք Ա", "gifts_sets", photo=False)
     start = len(fake.calls)
     msg(ADMIN, "📋 Իմ ապրանքները")
     out = [p for m, p in fake.calls[start:] if m in ("sendMessage", "sendPhoto")]
@@ -372,7 +372,7 @@ def test_backup_and_restore(fake, monkeypatch):
         return {"ok": True, "result": {"document": {"file_id": "F0"}}}
     monkeypatch.setattr(tg, "send_document", fake_doc)
 
-    create_ad(ADMIN, "Պահպանվող ապրանք", "gifts", photo=False)
+    create_ad(ADMIN, "Պահպանվող ապրանք", "gifts_sets", photo=False)
     msg(ADMIN, "/backup")
     chat, name, data, caption = docs[-1]
     assert chat == ADMIN and name.endswith(".db.gz") and "Օգտատերեր" in caption
@@ -411,14 +411,14 @@ def test_restore_by_button(fake, monkeypatch):
     monkeypatch.setattr(tg, "send_document", fake_doc)
     monkeypatch.setattr(tg, "download_file", fake_download)
 
-    create_ad(ADMIN, "Առաջին ապրանք", "gifts", photo=False)
+    create_ad(ADMIN, "Առաջին ապրանք", "gifts_sets", photo=False)
     msg(ADMIN, "💾 Պահուստներ")
     cb(ADMIN, "bkpnow")
     kb = fake.last_kb(ADMIN)
     bid = kb["inline_keyboard"][0][0]["callback_data"].split(":")[1]
     assert kb["inline_keyboard"][0][0]["style"] == "danger"
 
-    create_ad(ADMIN, "Երկրորդ ապրանք", "gifts", photo=False)
+    create_ad(ADMIN, "Երկրորդ ապրանք", "gifts_sets", photo=False)
     assert len(db.active_ads()) == 2
     msg(ADMIN, "💾 Պահուստներ")
     assert f"rst:{bid}" in buttons(fake.last_kb(ADMIN))
@@ -429,3 +429,83 @@ def test_restore_by_button(fake, monkeypatch):
     cb(ADMIN, f"rsty:{bid}")
     assert [a["title"] for a in db.active_ads()] == ["Առաջին ապրանք"]
     assert "վերականգնված" in fake.last_text(ADMIN)
+
+
+def test_rent_ad_without_condition(fake):
+    msg(ALICE, "➕ Տեղադրել հայտարարություն")
+    cb(ALICE, "pt:person:newad")
+    start_kb = fake.last_kb(ALICE)
+    assert {"nt:sell", "nt:buy", "nt:rent", "nt:rentw"} <= set(buttons(start_kb))
+    cb(ALICE, "nt:rent")
+    cb(ALICE, "nc:realty")                      # ունի ենթաբաժիններ
+    assert "nc:realty_apart" in buttons(fake.last_kb(ALICE))
+    cb(ALICE, "nc:realty_apart")
+    assert db.get_state(ALICE)["step"] == "title"   # վիճակը չի հարցվում
+    msg(ALICE, "2 սենյականոց բնակարան Կենտրոնում")
+    msg(ALICE, "Վերանորոգված, կահավորված")
+    assert "վարձավճարը" in fake.last_text(ALICE)
+    msg(ALICE, "ամսական 300 000 ֏")
+    msg(ALICE, "Երևան, Կենտրոն")
+    msg(ALICE, "⏭ Բաց թողնել")
+    cb(ALICE, "publish")
+    ad = db.q("SELECT * FROM ads WHERE user_id=?", ALICE)[0]
+    assert ad["type"] == "rent" and ad["category"] == "realty_apart" and ad["condition"] == ""
+    cb(ADMIN, f"mok:{ad['id']}")
+    cb(BOB, "bcx:realty")
+    kb = fake.last_kb(BOB)
+    assert any(b["text"].startswith("🔑 Վարձով տրվողներ (1)") for row in kb["inline_keyboard"] for b in row)
+    cb(BOB, "bt:realty:rent")
+    assert "Կապվել վարձատուի հետ" in str(fake.last_kb(BOB))
+
+
+def test_custom_category_and_admin_promote(fake):
+    msg(ALICE, "➕ Տեղադրել հայտարարություն")
+    cb(ALICE, "pt:person:newad")
+    cb(ALICE, "nt:sell")
+    assert "ncx:root" in buttons(fake.last_kb(ALICE))
+    cb(ALICE, "nc:sport")
+    assert "ncx:sport" in buttons(fake.last_kb(ALICE))
+    cb(ALICE, "ncx:sport")
+    msg(ALICE, "Ձկնորսական կարթեր")
+    cb(ALICE, "nd:new")
+    for t in ("Կարթերի հավաքածու", "50 հատ, տարբեր չափսերի", "5000 ֏", "Երևան", "⏭ Բաց թողնել"):
+        msg(ALICE, t)
+    cb(ALICE, "publish")
+    ad = db.q("SELECT * FROM ads WHERE user_id=?", ALICE)[0]
+    assert ad["category"] == "sport" and ad["custom_cat"] == "Ձկնորսական կարթեր"
+    mod_kb = fake.last_kb(ADMIN)
+    assert f"addcc:{ad['id']}" in buttons(mod_kb)
+    assert "✍️ Ձկնորսական կարթեր" in fake.last_text(ADMIN)
+
+    cb(ADMIN, f"addcc:{ad['id']}")
+    ad = db.get_ad(ad["id"])
+    assert ad["custom_cat"] == "" and cats.get(ad["category"])["parent"] == "sport"
+    assert cats.name(ad["category"]).endswith("Ձկնորսական կարթեր")
+    assert db.kv_get("extra_categories")       # պահված է բազայում
+
+
+def test_admin_category_commands(fake):
+    msg(ADMIN, "/addcat auto Էլեկտրոմոբիլներ")
+    new = [c for c in cats.children("auto") if c["name"] == "Էլեկտրոմոբիլներ"]
+    assert new
+    msg(ADMIN, "/hidecat realty_abroad")
+    assert not cats.is_active("realty_abroad")
+    msg(ADMIN, "/showcat realty_abroad")
+    assert cats.is_active("realty_abroad")
+    msg(ALICE, "/addcat Չպետք է")              # ոչ ադմին
+    assert not [c for c in cats.all_cats() if c["name"] == "Չպետք է"]
+    msg(ADMIN, "/cats")
+    assert "realty_apart" in fake.last_text(ADMIN) or any("realty_apart" in (p.get("text") or "") for p in fake.sent(ADMIN))
+
+
+def test_old_database_migration(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    c = sqlite3.connect(path)
+    c.execute("CREATE TABLE ads (id TEXT PRIMARY KEY, created_at TEXT, user_id INTEGER, username TEXT, name TEXT, type TEXT,"
+              " category TEXT, title TEXT, description TEXT, price TEXT, location TEXT, photo TEXT DEFAULT '', thumb TEXT DEFAULT '',"
+              " status TEXT DEFAULT 'active', note TEXT DEFAULT '', condition TEXT DEFAULT '', seller_type TEXT DEFAULT '', shop TEXT DEFAULT '')")
+    c.execute("INSERT INTO ads(id,user_id,type,category,title,description,price,location) VALUES('a',1,'sell','gifts','t','dddddd','1','l')")
+    c.commit(); c.close()
+    db.init(str(path))
+    assert db.get_ad("a")["custom_cat"] == ""

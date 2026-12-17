@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from .. import categories as cats
 from .. import config, db, tg
-from ..ui import cancel_kb, main_menu, send
+from ..ui import cancel_kb, esc, main_menu, send
 
 DATE_FORMATS = ["%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M", "%d.%m.%Y", "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %H:%M",
                 "%m/%d/%Y", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d"]
@@ -204,3 +204,57 @@ async def set_points(chat_id, value: str):
         return await send(chat_id, "Օգտագործում՝ <code>/setpoints 15</code>")
     db.kv_set("referral_points", value.strip())
     return await main_menu(chat_id, f"✅ Մեկ հրավերի արժեքը այժմ {int(value)} միավոր է։")
+
+
+# ===================== Կատեգորիաների կառավարում =====================
+
+async def show_categories(chat_id):
+    """Բոլոր բաժինների ID-ները (հրամանների համար)."""
+    lines = []
+    for c in cats.all_cats():
+        mark = "" if c["active"] else " 🚫"
+        lines.append(("    └ " if c["parent"] else "") + f"<code>{c['id']}</code> {esc(c['name'])}{mark}")
+    chunk = "📂 <b>Բաժիններ</b> (🚫՝ թաքցված)\n\n"
+    for line in lines:
+        if len(chunk) + len(line) > 3800:
+            await send(chat_id, chunk)
+            chunk = ""
+        chunk += line + "\n"
+    await send(chat_id, chunk + "\n<code>/addcat ծնող_ID Անվանում</code> — ենթաբաժին\n"
+                                "<code>/addcat Անվանում</code> — նոր բաժին\n"
+                                "<code>/hidecat ID</code> · <code>/showcat ID</code>\n"
+                                "/customcats — օգտատերերի ձեռքով գրած բաժինները")
+
+
+async def add_category_cmd(chat_id, rest: str):
+    rest = (rest or "").strip()
+    parts = rest.split(maxsplit=1)
+    parent = ""
+    if len(parts) == 2 and cats.get(parts[0]):
+        parent, name = parts
+    else:
+        name = rest
+    if not 2 <= len(name) <= 40:
+        return await send(chat_id, "Օգտագործում՝ <code>/addcat realty Ավտոկայանատեղեր</code> կամ <code>/addcat 🎯 Նոր բաժին</code>")
+    if parent and cats.get(parent)["parent"]:
+        return await send(chat_id, "Ենթաբաժնին ենթաբաժին ավելացնել հնարավոր չէ (միայն 2 մակարդակ)։")
+    c = cats.add_category(name, parent)
+    return await send(chat_id, f"✅ Ավելացված է՝ <b>{esc(cats.name(c['id']))}</b> · 🆔 <code>{c['id']}</code>")
+
+
+async def hide_category_cmd(chat_id, cid: str, hide: bool):
+    if not cats.set_hidden(cid.strip(), hide):
+        return await send(chat_id, "Այդ ID-ով բաժին չկա։ Ցուցակը՝ /cats")
+    return await send(chat_id, ("🚫 Թաքցված է՝ " if hide else "✅ Ցուցադրվում է՝ ") + esc(cats.name(cid.strip())))
+
+
+async def custom_categories(chat_id):
+    from ..ui import esc as _esc
+    rows = db.q("""SELECT category, custom_cat, COUNT(*) n FROM ads
+                   WHERE custom_cat<>'' AND status IN ('active','pending')
+                   GROUP BY category, lower(custom_cat) ORDER BY n DESC LIMIT 40""")
+    if not rows:
+        return await send(chat_id, "✍️ Ձեռքով գրված բաժիններ չկան։")
+    lines = [f"• {_esc(r['custom_cat'])} — {r['n']} հայտ. ({_esc(cats.name(r['category']))})" for r in rows]
+    return await send(chat_id, "✍️ <b>Օգտատերերի ձեռքով գրած բաժինները</b>\n\n" + "\n".join(lines)
+                      + "\n\nԱվելացնելու համար՝ մոդերացիայի քարտի «➕ … դարձնել բաժին» կոճակը կամ /addcat")

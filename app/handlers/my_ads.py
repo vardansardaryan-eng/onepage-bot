@@ -98,7 +98,8 @@ async def start_edit_field(chat_id, message_id, ad_id: str, field: str):
         rows.append([{"text": BTN.SKIP + " (չնշել)", "callback_data": f"ec:{ad_id}:skip"}])
         return await send(chat_id, "🏷 Ընտրեք նոր վիճակը՝", {"inline_keyboard": rows})
     if field == "category":
-        return await send(chat_id, "📂 Ընտրեք նոր բաժինը՝", category_kb(f"ecat:{ad_id}"))
+        from .new_ad import pick_kb
+        return await send(chat_id, "📂 Ընտրեք նոր բաժինը՝", pick_kb(f"ecat:{ad_id}", custom_cb=f"ecatx:{ad_id}:root"))
     db.set_state(chat_id, {"step": "edit", "ad_id": ad_id, "field": field})
     if field == "photo":
         kb = ([[{"text": BTN.REMOVE_PHOTO}]] if ad["photo"] else []) + [[{"text": BTN.CANCEL}]]
@@ -112,16 +113,27 @@ async def on_edit_category(chat_id, message_id, ad_id: str, cid: str):
     ad = get_own_ad(ad_id, chat_id)
     if not ad:
         return await send(chat_id, "Հայտարարությունը չի գտնվել։")
+    from .new_ad import pick_kb
     if cid == "root":
-        return await edit_or_send(chat_id, message_id, "📂 Ընտրեք նոր բաժինը՝", category_kb(f"ecat:{ad_id}"))
+        return await edit_or_send(chat_id, message_id, "📂 Ընտրեք նոր բաժինը՝",
+                                  pick_kb(f"ecat:{ad_id}", custom_cb=f"ecatx:{ad_id}:root"))
     if cats.has_children(cid):
-        kb = category_kb(f"ecat:{ad_id}", parent=cid)
-        kb["inline_keyboard"].append([{"text": "⬅️ Հետ", "callback_data": f"ecat:{ad_id}:root"}])
-        return await edit_or_send(chat_id, message_id, f"<b>{esc(cats.name(cid))}</b>\n\nԸնտրեք ենթաբաժինը՝", kb)
+        return await edit_or_send(chat_id, message_id, f"<b>{esc(cats.name(cid))}</b>\n\nԸնտրեք ենթաբաժինը՝",
+                                  pick_kb(f"ecat:{ad_id}", cid, custom_cb=f"ecatx:{ad_id}:{cid}", back_cb=f"ecat:{ad_id}:root"))
     if not cats.is_active(cid):
         return await send(chat_id, "Այս բաժինը հասանելի չէ։")
     await remove_keyboard(chat_id, message_id)
     return await save_edit(chat_id, ad, "category", cid)
+
+
+async def on_edit_custom_category(chat_id, message_id, ad_id: str, parent: str):
+    ad = get_own_ad(ad_id, chat_id)
+    if not ad:
+        return await send(chat_id, "Հայտարարությունը չի գտնվել։")
+    await remove_keyboard(chat_id, message_id)
+    db.set_state(chat_id, {"step": "edit", "ad_id": ad_id, "field": "custom_cat",
+                           "parent": parent if parent != "root" and cats.get(parent) else "other"})
+    return await send(chat_id, "✍️ Գրեք բաժնի անվանումը (օր.՝ «Ձկնորսական պարագաներ»)՝", cancel_kb())
 
 
 async def on_edit_condition(chat_id, message_id, ad_id: str, cond: str):
@@ -151,6 +163,11 @@ async def handle_edit_input(chat_id, msg: dict, state: dict):
     elif field == "location":
         if not text or len(text) > 60:
             return await send(chat_id, "Վայրը նշեք մինչև 60 նիշով։")
+    elif field == "custom_cat":
+        if not 2 <= len(text) <= 40:
+            return await send(chat_id, "Բաժնի անվանումը պետք է լինի 2–40 նիշ։ Փորձեք կրկին՝")
+        db.clear_state(chat_id)
+        return await save_edit(chat_id, ad, "category", state.get("parent") or "other", custom=text)
     elif field == "photo":
         if msg.get("photo"):
             text, thumb = msg["photo"][-1]["file_id"], pick_thumb(msg["photo"])
@@ -165,13 +182,15 @@ async def handle_edit_input(chat_id, msg: dict, state: dict):
     return await save_edit(chat_id, ad, field, text, thumb)
 
 
-async def save_edit(chat_id, ad: dict, field: str, value: str, thumb: str = ""):
+async def save_edit(chat_id, ad: dict, field: str, value: str, thumb: str = "", custom: str = ""):
     """Բովանդակության փոփոխությունը (անվանում, նկարագրություն, բաժին, լուսանկար) կրկին
     ուղարկվում է մոդերացիայի, եթե այն միացված է։ Գինը, վայրը և վիճակը փոխվում են անմիջապես։"""
     from .moderation import notify_admins
     fields = {field: value}
     if field == "photo":
         fields["thumb"] = thumb
+    if field == "category":
+        fields["custom_cat"] = custom  # ցանկից ընտրելիս ձեռքով գրվածը մաքրվում է
     needs_mod = EDIT_FIELDS[field][1] and bool(config.ADMIN_IDS) and not config.is_admin(chat_id)
     if needs_mod:
         fields["status"] = "pending"
@@ -226,6 +245,7 @@ async def web_edit(user_id, ad_id, changes: dict) -> tuple[dict | None, str]:
         if not cats.is_active(c) or cats.has_children(c):
             return None, "Ընտրեք ակտիվ բաժին (ենթաբաժին)։"
         fields["category"] = c
+        fields["custom_cat"] = ""
     if not fields:
         return ad, ""
     remod = any(EDIT_FIELDS[f][1] for f in fields) and needs_moderation(user_id) and ad["status"] in ("active", "pending")

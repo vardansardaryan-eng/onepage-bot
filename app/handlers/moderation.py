@@ -13,7 +13,10 @@ def author_line(ad: dict) -> str:
 
 
 def mod_kb(ad: dict) -> dict:
-    return {"inline_keyboard": [
+    extra = []
+    if ad.get("custom_cat"):
+        extra = [[{"text": f"➕ «{ad['custom_cat'][:24]}» դարձնել բաժին", "callback_data": f"addcc:{ad['id']}"}]]
+    return {"inline_keyboard": extra + [
         [{"text": "✅ Հաստատել", "callback_data": f"mok:{ad['id']}"},
          {"text": "❌ Մերժել", "callback_data": f"mno:{ad['id']}"}],
         [{"text": "✉️ Գրել հեղինակին", "callback_data": f"msgu:{ad['user_id']}"}],
@@ -80,6 +83,24 @@ async def finish_reject(chat_id, state: dict, text: str):
     await send(ad["user_id"], f"❌ Ձեր «{esc(ad['title'])}» հայտարարությունը մերժվել է։"
                + (f"\n\n<b>Պատճառ՝</b> {esc(reason)}" if reason else "") + "\n\nԿարող եք ուղղել և տեղադրել նորից։")
     return await main_menu(chat_id, f"❌ Մերժված է՝ «{esc(ad['title'])}»")
+
+
+async def add_custom_category(chat_id, message_id, ad_id: str):
+    """Ձեռքով գրված բաժինը ավելացնում է ցանկում և տեղափոխում նույն անվանմամբ բոլոր հայտարարությունները."""
+    from .. import categories as cats
+    ad = db.get_ad(ad_id)
+    if not ad or not ad.get("custom_cat"):
+        return await send(chat_id, "ℹ️ Այս հայտարարությունը ձեռքով գրված բաժին չունի։")
+    parent = ad["category"] if ad["category"] != "other" and cats.get(ad["category"]) else ""
+    if parent and cats.get(parent)["parent"]:
+        parent = cats.get(parent)["parent"]
+    new = cats.add_category(ad["custom_cat"], parent)
+    n = db.ex("UPDATE ads SET category=?, custom_cat='' WHERE lower(custom_cat)=lower(?) AND category=?",
+              new["id"], ad["custom_cat"], ad["category"])
+    await remove_keyboard(chat_id, message_id)
+    await send(chat_id, f"✅ Ավելացված է նոր {'ենթաբաժին' if parent else 'բաժին'}՝ <b>{esc(cats.name(new['id']))}</b>\n"
+                        f"🆔 <code>{new['id']}</code> · տեղափոխված հայտարարություններ՝ {n}")
+    return await send_ad(chat_id, db.get_ad(ad_id), mod_kb(db.get_ad(ad_id)))
 
 
 # ===================== Արգելափակում =====================

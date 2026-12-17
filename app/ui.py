@@ -72,6 +72,12 @@ async def render(chat_id, msg: dict | None, text: str, kb: dict | None = None, p
 
 # ===================== Հայտարարություն =====================
 
+def cat_label(ad: dict) -> str:
+    """Բաժնի անվանումը՝ ներառյալ ձեռքով գրված ենթաբաժինը."""
+    base = cats.name(ad.get("category"))
+    return f"{base} › ✍️ {esc(ad['custom_cat'])}" if ad.get("custom_cat") else base
+
+
 def seller_line(ad: dict) -> str:
     if ad.get("seller_type") == "shop" and ad.get("shop"):
         return f"🏪 <b>{esc(ad['shop'])}</b>\n"
@@ -84,7 +90,7 @@ def format_ad(ad: dict) -> str:
     date = fmt_date(ad.get("created_at") or "")
     cond = CONDITIONS.get(ad.get("condition") or "")
     return (
-        f"{TYPES.get(ad.get('type'), '')} · {cats.name(ad.get('category'))}\n"
+        f"{TYPES.get(ad.get('type'), '')} · {cat_label(ad)}\n"
         f"{seller_line(ad)}\n"
         f"<b>{esc(ad.get('title'))}</b>\n\n"
         f"{esc(cut(ad.get('description'), 600))}\n\n"

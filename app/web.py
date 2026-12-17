@@ -100,7 +100,7 @@ async def catalog_api(request: Request):
         "ads": [{
             "id": a["id"], "t": a["title"], "d": (a["description"] or "")[:500], "p": a["price"], "l": a["location"],
             "c": a["category"], "ty": a["type"], "cn": a["condition"], "st": a["seller_type"], "sh": a["shop"],
-            "u": str(a["user_id"]), "dt": a["created_at"], "ph": 1 if a["photo"] else 0,
+            "u": str(a["user_id"]), "dt": a["created_at"], "ph": 1 if a["photo"] else 0, "cc": a.get("custom_cat") or "",
         } for a in db.active_ads()],
         "types": TYPES, "conds": CONDITIONS,
     }
@@ -166,7 +166,7 @@ def _auth(request: Request) -> dict | None:
 def _my_ad_json(a: dict) -> dict:
     return {"id": a["id"], "t": a["title"], "d": a["description"], "p": a["price"], "l": a["location"],
             "c": a["category"], "ty": a["type"], "cn": a["condition"], "s": a["status"], "n": a["note"] or "",
-            "dt": a["created_at"], "ph": 1 if a["photo"] else 0}
+            "dt": a["created_at"], "ph": 1 if a["photo"] else 0, "cc": a.get("custom_cat") or ""}
 
 
 async def my_list(request: Request):

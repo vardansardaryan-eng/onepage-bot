@@ -9,7 +9,7 @@ import re
 
 from .. import categories as cats
 from .. import config, db
-from ..texts import BTN, CONDITIONS, TYPES
+from ..texts import BTN, CONDITIONS, TYPE_PLURAL, TYPES, contact_label
 from ..ui import cancel_kb, category_kb, catalog_url, cut, esc, format_ad, main_menu, render, send, send_ad
 from .profile import get_profile
 
@@ -57,7 +57,7 @@ async def on_browse_category(chat_id, msg, cid: str):
 
 async def show_type_menu(chat_id, msg, cid: str):
     lst = [a for a in db.active_ads() if cats.in_cat(a["category"], cid)]
-    n_sell = sum(1 for a in lst if a["type"] == "sell")
+    counts = {t: sum(1 for a in lst if a["type"] == t) for t in TYPES}
     c = cats.get(cid)
     if c and c["parent"]:
         back = {"text": "⬅️ Հետ", "callback_data": f"bc:{c['parent']}"}
@@ -65,12 +65,11 @@ async def show_type_menu(chat_id, msg, cid: str):
         back = {"text": "⬅️ Հետ", "callback_data": f"bc:{cid}"}
     else:
         back = {"text": "⬅️ Բաժիններ", "callback_data": "bback"}
-    return await render(chat_id, msg, f"<b>{esc(cats.name(cid))}</b>\n\nԻ՞նչ եք փնտրում՝", {"inline_keyboard": [
-        [{"text": f"💰 Վաճառվողներ ({n_sell})", "callback_data": f"bt:{cid}:sell"}],
-        [{"text": f"🛒 Գնման հայտեր ({len(lst) - n_sell})", "callback_data": f"bt:{cid}:buy"}],
-        [{"text": f"📂 Բոլորը ({len(lst)})", "callback_data": f"bt:{cid}:all"}],
-        [back],
-    ]})
+    rows = [[{"text": f"{TYPE_PLURAL[t]} ({counts[t]})", "callback_data": f"bt:{cid}:{t}"}]
+            for t in TYPES if counts[t] or t in ("sell", "buy")]  # վարձակալությունը՝ միայն եթե կա
+    rows.append([{"text": f"📂 Բոլորը ({len(lst)})", "callback_data": f"bt:{cid}:all"}])
+    rows.append([back])
+    return await render(chat_id, msg, f"<b>{esc(cats.name(cid))}</b>\n\nԻ՞նչ եք փնտրում՝", {"inline_keyboard": rows})
 
 
 # ===================== Ցուցակներ ըստ ctx =====================
@@ -86,7 +85,7 @@ def search_ads(query: str) -> list[dict]:
     for a in db.active_ads():
         hay = normalize(" ".join([a["title"] or "", a["description"] or "", a["location"] or "", a["price"] or "",
                                   cats.name(a["category"]), TYPES.get(a["type"], ""),
-                                  CONDITIONS.get(a["condition"] or "", ""), a["shop"] or ""]))
+                                  CONDITIONS.get(a["condition"] or "", ""), a["shop"] or "", a.get("custom_cat") or ""]))
         if all(w in hay for w in words):
             out.append(a)
     return out
@@ -134,7 +133,7 @@ async def show_card(chat_id, ctx: str, index: int, msg=None):
             {"text": "➡️", "callback_data": f"cv:{ctx}:{(index + 1) % n}"},
         ])
     if str(ad["user_id"]) != str(chat_id):
-        rows.append([{"text": "📞 Կապվել վաճառողի հետ" if ad["type"] == "sell" else "📞 Կապվել գնորդի հետ",
+        rows.append([{"text": contact_label(ad["type"]),
                       "callback_data": f"ct:{ad['id']}"}])
     if not L.get("seller"):
         rows.append([{"text": "🏪 Խանութի բոլոր ապրանքները" if ad["seller_type"] == "shop" else "👤 Վաճառողի բոլոր ապրանքները",
@@ -210,7 +209,7 @@ async def start_search(chat_id, query: str):
 def ad_card_kb(ad: dict, viewer_id) -> dict | None:
     rows = []
     if str(ad["user_id"]) != str(viewer_id):
-        rows.append([{"text": "📞 Կապվել վաճառողի հետ" if ad["type"] == "sell" else "📞 Կապվել գնորդի հետ",
+        rows.append([{"text": contact_label(ad["type"]),
                       "callback_data": f"ct:{ad['id']}"}])
     rows.append([{"text": "🏪 Խանութի բոլոր ապրանքները" if ad["seller_type"] == "shop" else "👤 Վաճառողի բոլոր հայտարարությունները",
                   "callback_data": f"sl:{ad['user_id']}"}])

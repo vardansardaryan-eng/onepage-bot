@@ -51,6 +51,7 @@ ADMIN_HELP = ("🛠 <b>Ադմինի հրամաններ</b>\n\n"
               "/pending — մոդերացիայի սպասողներ\n/broadcast — ծանուցում\n/points — միավորներ\n"
               "/pu_ID — օգտատիրոջ քարտ\n/ban ID պատճառ · /unban ID · /banned\n"
               "/setpoints 15 — մեկ հրավերի միավորները\n/reload — թարմացնել կատեգորիաները Sheet-ից\n"
+              "/cats — բաժինների ցուցակ · /addcat · /hidecat · /showcat · /customcats\n"
               "/import — ներմուծել տվյալները Google Sheets-ից (CSV)\n/backup — բազայի պահուստը ֆայլով "
               "(ավտոմատ՝ ամեն օր)\n/backups — պահուստների ցուցակ և վերականգնում կոճակով\n/restore — վերականգնել ֆայլից")
 
@@ -88,6 +89,16 @@ async def handle_message(msg: dict) -> None:
             return await admin_tools.reload_categories(chat_id)
         if text.startswith("/setpoints"):
             return await admin_tools.set_points(chat_id, text[10:])
+        if text == "/cats":
+            return await admin_tools.show_categories(chat_id)
+        if text.startswith("/addcat"):
+            return await admin_tools.add_category_cmd(chat_id, text[7:])
+        if text.startswith("/hidecat "):
+            return await admin_tools.hide_category_cmd(chat_id, text[9:], True)
+        if text.startswith("/showcat "):
+            return await admin_tools.hide_category_cmd(chat_id, text[9:], False)
+        if text == "/customcats":
+            return await admin_tools.custom_categories(chat_id)
         if text == "/admin":
             return await send(chat_id, ADMIN_HELP)
         if text in (BTN.MOD, "/pending"):
@@ -143,6 +154,8 @@ async def handle_message(msg: dict) -> None:
         return await main_menu(chat_id, "Ընտրեք գործողություն ներքևի ընտրացանկից 👇")
     step = state.get("step")
 
+    if step == "custom_cat":
+        return await new_ad.on_custom_text(chat_id, text, state)
     if step in ("title", "desc", "price", "location", "photo"):
         return await new_ad.on_text_step(chat_id, msg, state)
     if step == "contact":
@@ -204,6 +217,8 @@ async def handle_callback(cq: dict) -> None:
         return await new_ad.on_type(chat_id, mid, a1)
     if action == "nc":
         return await new_ad.on_category(chat_id, mid, a1)
+    if action == "ncx":
+        return await new_ad.on_custom_category(chat_id, mid, a1)
     if action == "nd":
         return await new_ad.on_condition(chat_id, mid, a1)
     if action == "publish":
@@ -252,6 +267,8 @@ async def handle_callback(cq: dict) -> None:
         return await my_ads.start_edit_field(chat_id, mid, a1, a2)
     if action == "ec":
         return await my_ads.on_edit_condition(chat_id, mid, a1, a2)
+    if action == "ecatx":
+        return await my_ads.on_edit_custom_category(chat_id, mid, a1, a2)
     if action == "ecat":
         return await my_ads.on_edit_category(chat_id, mid, a1, a2)
     if action in ("sold", "del"):
@@ -270,6 +287,8 @@ async def handle_callback(cq: dict) -> None:
         return await moderation.approve(chat_id, mid, a1)
     if action == "mno":
         return await moderation.ask_reject(chat_id, mid, a1)
+    if action == "addcc":
+        return await moderation.add_custom_category(chat_id, mid, a1)
     if action == "ucard":
         return await points.show_user_card(chat_id, a1)
     if action == "ban":
