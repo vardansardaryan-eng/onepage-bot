@@ -555,3 +555,21 @@ def test_gift_shop_flow(fake):
     assert db.one("SELECT status FROM redemptions WHERE id=?", r2["id"])["status"] == "delivered"
     cb(ALICE, "myreq")
     assert "Հանձնված" in fake.last_text(ALICE) and "Մերժված" in fake.last_text(ALICE)
+
+
+def test_admin_panel(fake):
+    msg(ADMIN, "/start")
+    rows = [b["text"] for r in fake.last_kb(ADMIN)["keyboard"] for b in r]
+    assert "🛠 Ադմին" in rows and "🛡 Մոդերացիա" not in rows
+    msg(ALICE, "/start")
+    assert "🛠 Ադմին" not in [b["text"] for r in fake.last_kb(ALICE)["keyboard"] for b in r]
+    msg(ADMIN, "🛠 Ադմին")
+    assert "Ադմինի վահանակ" in fake.last_text(ADMIN)
+    panel = [b["text"] for r in fake.last_kb(ADMIN)["keyboard"] for b in r]
+    assert {"🛡 Մոդերացիա", "🎁 Նվերներ", "💾 Պահուստներ", "⬅️ Գլխավոր մենյու"} <= set(panel)
+    msg(ADMIN, "🎁 Նվերներ")
+    assert "gadd" in buttons(fake.last_kb(ADMIN))
+    msg(ALICE, "🛠 Ադմին")                      # ոչ ադմին
+    assert "Ադմինի վահանակ" not in fake.last_text(ALICE)
+    msg(ADMIN, "⬅️ Գլխավոր մենյու")
+    assert "🛠 Ադմին" in [b["text"] for r in fake.last_kb(ADMIN)["keyboard"] for b in r]

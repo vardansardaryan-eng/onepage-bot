@@ -56,6 +56,24 @@ ADMIN_HELP = ("🛠 <b>Ադմինի հրամաններ</b>\n\n"
               "(ավտոմատ՝ ամեն օր)\n/backups — պահուստների ցուցակ և վերականգնում կոճակով\n/restore — վերականգնել ֆայլից")
 
 
+async def show_admin_panel(chat_id):
+    """Ադմինի էջ՝ ամփոփ վիճակագրություն և բոլոր գործիքների կոճակները."""
+    from ..ui import admin_menu_kb
+    s = db.one("""SELECT (SELECT COUNT(*) FROM users) users,
+                         (SELECT COUNT(*) FROM ads WHERE status='active') active,
+                         (SELECT COUNT(*) FROM ads WHERE status='pending') pending,
+                         (SELECT COUNT(*) FROM redemptions WHERE status IN ('pending','approved')) gifts,
+                         (SELECT COUNT(*) FROM users WHERE COALESCE(ban,'')<>'') banned""")
+    return await send(chat_id,
+                      "🛠 <b>Ադմինի վահանակ</b>\n\n"
+                      f"👥 Օգտատերեր՝ {s['users']}\n"
+                      f"📦 Ակտիվ հայտարարություններ՝ {s['active']}\n"
+                      f"🛡 Սպասում են մոդերացիայի՝ <b>{s['pending']}</b>\n"
+                      f"🎁 Չավարտված նվերի հայտեր՝ <b>{s['gifts']}</b>\n"
+                      f"⛔ Արգելափակված՝ {s['banned']}\n\n"
+                      "Ընտրեք գործիքը ներքևի կոճակներից 👇", admin_menu_kb())
+
+
 async def handle_message(msg: dict) -> None:
     chat_id = msg["chat"]["id"]
     if msg["chat"].get("type") != "private":
@@ -71,6 +89,18 @@ async def handle_message(msg: dict) -> None:
 
     # ---- Ադմինի հրամաններ ----
     if admin:
+        if text in (BTN.ADMIN, "/admin"):
+            db.clear_state(chat_id); return await show_admin_panel(chat_id)
+        if text == BTN.BACK:
+            db.clear_state(chat_id); return await main_menu(chat_id, "🏠 Գլխավոր մենյու")
+        if text in (BTN.ADMIN_HELP, "/commands"):
+            return await send(chat_id, ADMIN_HELP)
+        if text == BTN.GIFTS_ADMIN:
+            db.clear_state(chat_id); return await gifts.admin_menu(chat_id)
+        if text == BTN.CATS_ADMIN:
+            db.clear_state(chat_id); return await admin_tools.show_categories(chat_id)
+        if text == BTN.FIND_USER:
+            return await points.ask_user_id(chat_id)
         if text.startswith("/ban "):
             db.clear_state(chat_id); return await moderation.ban_command(chat_id, text[5:])
         if text.startswith("/unban "):
@@ -101,8 +131,6 @@ async def handle_message(msg: dict) -> None:
             return await admin_tools.hide_category_cmd(chat_id, text[9:], False)
         if text == "/customcats":
             return await admin_tools.custom_categories(chat_id)
-        if text == "/admin":
-            return await send(chat_id, ADMIN_HELP)
         if text in (BTN.MOD, "/pending"):
             db.clear_state(chat_id); return await moderation.show_pending(chat_id)
         if text in (BTN.BROADCAST, "/broadcast"):

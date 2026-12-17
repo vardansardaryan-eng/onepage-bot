@@ -50,8 +50,8 @@ async def show_invite(chat_id):
                f"💎 Միավորների բալանս՝ <b>{u.get('points') or 0}</b>\n\n"
                f"🔗 Ձեր հղումը (սեղմեք՝ պատճենելու համար)՝\n<code>{link}</code>")
     kb = {"inline_keyboard": [
-        [{"text": "🎁 Նվերների խանութ", "callback_data": "gshop:0", "style": "success"},
-         {"text": "🧾 Իմ հայտերը", "callback_data": "myreq"}],
+        [{"text": "🎁 Նվերների խանութ", "callback_data": "gshop:0", "style": "success"}],
+        [{"text": "🧾 Իմ նվերի հայտերը", "callback_data": "myreq"}],
         [{"text": "📤 Կիսվել հղումով",
           "url": f"https://t.me/share/url?url={quote(link)}&text={quote('☝️ Միացիր առք ու վաճառքի հարթակին՝ սեղմիր վերևի հղումը')}"}],
         [{"text": "📜 Միավորների պատմություն", "callback_data": "phist"}],

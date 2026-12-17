@@ -119,9 +119,18 @@ def main_menu_kb(chat_id) -> dict:
         [{"text": BTN.INVITE}, {"text": BTN.HELP}],   # 🎁 Բոնուսներ՝ հրավեր, միավորներ, նվերներ
     ]
     if config.is_admin(chat_id):
-        kb.append([{"text": BTN.MOD}, {"text": BTN.BROADCAST}])
-        kb.append([{"text": BTN.POINTS_ADMIN}, {"text": BTN.BACKUPS}])
+        kb.append([{"text": BTN.ADMIN}])  # ադմինի բոլոր գործիքները՝ առանձին էջում
     return {"keyboard": kb, "resize_keyboard": True}
+
+
+def admin_menu_kb() -> dict:
+    return {"keyboard": [
+        [{"text": BTN.MOD}, {"text": BTN.BROADCAST}],
+        [{"text": BTN.GIFTS_ADMIN}, {"text": BTN.POINTS_ADMIN}],
+        [{"text": BTN.FIND_USER}, {"text": BTN.CATS_ADMIN}],
+        [{"text": BTN.BACKUPS}, {"text": BTN.ADMIN_HELP}],
+        [{"text": BTN.BACK}],
+    ], "resize_keyboard": True}
 
 
 async def main_menu(chat_id, text: str) -> dict:
