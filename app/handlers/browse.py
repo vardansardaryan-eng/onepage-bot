@@ -29,7 +29,7 @@ def browse_category_kb() -> dict:
     kb = category_kb("bc", True, counts)
     url = catalog_url()
     if url:
-        kb["inline_keyboard"].insert(0, [{"text": "🗂 Բացել կատալոգը (Mini App)", "web_app": {"url": url}}])
+        kb["inline_keyboard"].append([{"text": "🗂 Բացել կատալոգը (Mini App)", "web_app": {"url": url}}])  # ցանկի վերջում
     return kb
 
 

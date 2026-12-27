@@ -120,7 +120,7 @@ def test_new_ad_moderation_and_browse(fake):
     msg(BOB, "🛍 Ապրանքներ")
     kb = fake.last_kb(BOB)
     assert any("(1)" in b["text"] for row in kb["inline_keyboard"] for b in row if b.get("callback_data") == "bc:phones")
-    assert kb["inline_keyboard"][0][0].get("web_app")  # Mini App կոճակ
+    assert kb["inline_keyboard"][-1][0].get("web_app")  # Mini App կոճակը՝ ցանկի վերջում
     cb(BOB, "bc:phones")
     cb(BOB, "bt:phones:sell")
     assert "iPhone 13 Pro" in fake.last_text(BOB)
