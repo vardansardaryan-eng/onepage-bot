@@ -6,6 +6,31 @@ from ..ui import cancel_kb, category_kb, edit_or_send, esc, main_menu, remove_ke
 from .profile import ask_seller_type, get_profile
 
 
+def photos_kb(n: int) -> dict:
+    first = [{"text": BTN.DONE}] if n else [{"text": BTN.SKIP}]
+    return {"keyboard": [first, [{"text": BTN.CANCEL}]], "resize_keyboard": True}
+
+
+async def add_photo(chat_id, msg: dict, state: dict, holder: dict):
+    """Ավելացնում է լուսանկարը holder["photo_list"]-ում։ Ալբոմի դեպքում պատասխանում է միայն մեկ անգամ."""
+    photos = holder.setdefault("photo_list", [])
+    if len(photos) < db.MAX_PHOTOS:
+        photos.append({"f": msg["photo"][-1]["file_id"], "t": pick_thumb(msg["photo"])})
+    gid = msg.get("media_group_id") or ""
+    first_of_album = not gid or state.get("album") != gid
+    state["album"] = gid
+    db.set_state(chat_id, state)
+    if not first_of_album:
+        return None
+    if len(photos) >= db.MAX_PHOTOS:
+        note = f"📷 Ավելացված է առավելագույնը՝ {db.MAX_PHOTOS} լուսանկար։ Սեղմեք «{BTN.DONE}»։"
+    elif gid:
+        note = f"📷 Լուսանկարները ստացվեցին։ Կարող եք ուղարկել ևս (մինչև {db.MAX_PHOTOS}) կամ սեղմել «{BTN.DONE}»։"
+    else:
+        note = f"📷 Ավելացված է՝ {len(photos)}։ Ուղարկեք ևս (մինչև {db.MAX_PHOTOS}) կամ սեղմեք «{BTN.DONE}»։"
+    return await send(chat_id, note, photos_kb(len(photos)))
+
+
 def pick_thumb(sizes: list) -> str:
     """Ամենափոքր նկարը, որի լայնությունը ≥ 320px (կատալոգի համար)."""
     for s in sizes or []:
@@ -153,16 +178,19 @@ async def on_text_step(chat_id, msg: dict, state: dict):
             return await send(chat_id, "Վայրը նշեք մինչև 60 նիշով։")
         d["location"], state["step"] = text, "photo"
         db.set_state(chat_id, state)
-        return await send(chat_id, "📷 Ուղարկեք մեկ լուսանկար կամ սեղմեք «Բաց թողնել»։",
-                          {"keyboard": [[{"text": BTN.SKIP}], [{"text": BTN.CANCEL}]], "resize_keyboard": True})
+        return await send(chat_id, f"📷 Ուղարկեք լուսանկարներ (մինչև {db.MAX_PHOTOS}, կարող եք միանգամից մի քանիսը) "
+                                   "կամ սեղմեք «Բաց թողնել»։", photos_kb(0))
     if step == "photo":
         if msg.get("photo"):
-            d["photo"] = msg["photo"][-1]["file_id"]
-            d["thumb"] = pick_thumb(msg["photo"])
-        elif text == BTN.SKIP:
-            d["photo"] = d["thumb"] = ""
+            return await add_photo(chat_id, msg, state, d)
+        if text == BTN.SKIP:
+            d["photo_list"] = []
+        elif text == BTN.DONE and d.get("photo_list"):
+            pass
         else:
-            return await send(chat_id, "Ուղարկեք լուսանկար կամ սեղմեք «Բաց թողնել»։")
+            return await send(chat_id, f"Ուղարկեք լուսանկար, ապա սեղմեք «{BTN.DONE}», կամ «Բաց թողնել»։",
+                              photos_kb(len(d.get("photo_list") or [])))
+        d.update(db.photo_fields(d.get("photo_list") or []))
         state["step"] = "confirm"
         db.set_state(chat_id, state)
         return await show_preview(chat_id, d)
@@ -189,7 +217,7 @@ async def publish(chat_id, frm: dict, message_id):
     ad_id = db.insert_ad({
         "user_id": chat_id, "username": frm.get("username") or "", "name": frm.get("first_name") or "",
         "type": d["type"], "category": d["category"], "title": d["title"], "description": d["description"],
-        "price": d["price"], "location": d["location"], "photo": d.get("photo", ""), "thumb": d.get("thumb", ""),
+        "price": d["price"], "location": d["location"], **db.photo_fields(d.get("photo_list") or []),
         "condition": d.get("condition", ""), "status": "pending" if needs_mod else "active",
         "custom_cat": d.get("custom_cat", ""),
         "seller_type": prof["type"], "shop": prof["shop"],

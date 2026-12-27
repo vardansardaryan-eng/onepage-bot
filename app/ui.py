@@ -87,8 +87,10 @@ def seller_line(ad: dict) -> str:
 
 
 def format_ad(ad: dict) -> str:
+    from . import db
     date = fmt_date(ad.get("created_at") or "")
     cond = CONDITIONS.get(ad.get("condition") or "")
+    n_photos = len(db.ad_photos(ad))
     return (
         f"{TYPES.get(ad.get('type'), '')} · {cat_label(ad)}\n"
         f"{seller_line(ad)}\n"
@@ -96,7 +98,8 @@ def format_ad(ad: dict) -> str:
         f"{esc(cut(ad.get('description'), 600))}\n\n"
         + (f"🏷 <b>Վիճակ՝</b> {cond}\n" if cond else "")
         + f"💵 <b>Գին՝</b> {esc(ad.get('price'))}\n"
-        f"📍 {esc(ad.get('location'))}\n"
+        + (f"🖼 {n_photos} լուսանկար\n" if n_photos > 1 else "")
+        + f"📍 {esc(ad.get('location'))}\n"
         f"🆔 {ad.get('id', '—')}" + (f" · 📅 {date}" if date else "")
     )
 

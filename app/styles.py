@@ -12,7 +12,7 @@ SUCCESS_DATA = ("publish", "mok:", "bcgo", "sold:", "unban:", "ct:", "rp:", "nt:
 PRIMARY_DATA = ("ed:", "prof", "phist", "cl:", "sl:", "bca", "bcu", "apf", "aptop", "ucard:", "msgu:", "bcx:", "bt:")
 
 DANGER_TEXT = {BTN.CANCEL, BTN.REMOVE_PHOTO}
-SUCCESS_TEXT = {BTN.NEW, BTN.INVITE}
+SUCCESS_TEXT = {BTN.NEW, BTN.INVITE, BTN.DONE}
 PRIMARY_TEXT = {BTN.BROWSE, BTN.SEARCH, BTN.MY, BTN.MOD, BTN.BROADCAST, BTN.POINTS_ADMIN, BTN.BACKUPS,
                 BTN.ADMIN, BTN.GIFTS_ADMIN, BTN.CATS_ADMIN, BTN.FIND_USER}
 

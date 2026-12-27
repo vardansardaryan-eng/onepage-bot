@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS ads (
     condition    TEXT DEFAULT '',
     seller_type  TEXT DEFAULT '',
     shop         TEXT DEFAULT '',
-    custom_cat   TEXT DEFAULT ''         -- օգտատիրոջ գրած բաժինը, երբ ցանկում չկա
+    custom_cat   TEXT DEFAULT '',        -- օգտատիրոջ գրած բաժինը, երբ ցանկում չկա
+    photos       TEXT DEFAULT ''         -- JSON՝ [{"f": file_id, "t": thumb_id}, …] (մինչև 10)
 );
 CREATE INDEX IF NOT EXISTS ads_status ON ads(status);
 CREATE INDEX IF NOT EXISTS ads_user ON ads(user_id);
@@ -115,6 +116,8 @@ def _migrate() -> None:
     cols = {r[1] for r in _conn.execute("PRAGMA table_info(ads)")}
     if "custom_cat" not in cols:
         _conn.execute("ALTER TABLE ads ADD COLUMN custom_cat TEXT DEFAULT ''")
+    if "photos" not in cols:
+        _conn.execute("ALTER TABLE ads ADD COLUMN photos TEXT DEFAULT ''")
 
 
 def q(sql: str, *args) -> list[dict]:
@@ -248,17 +251,37 @@ def user_ads(user_id, statuses=("active", "pending")) -> list[dict]:
 def insert_ad(ad: dict) -> str:
     ad_id = new_ad_id()
     ex("""INSERT INTO ads(id,created_at,user_id,username,name,type,category,title,description,price,location,
-                          photo,thumb,status,note,condition,seller_type,shop,custom_cat)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                          photo,thumb,status,note,condition,seller_type,shop,custom_cat,photos)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
        ad_id, now_iso(), int(ad["user_id"]), ad.get("username", ""), ad.get("name", ""), ad["type"],
        ad["category"], ad["title"], ad["description"], ad["price"], ad["location"], ad.get("photo", ""),
        ad.get("thumb", ""), ad.get("status", "active"), "", ad.get("condition", ""),
-       ad.get("seller_type", ""), ad.get("shop", ""), ad.get("custom_cat", ""))
+       ad.get("seller_type", ""), ad.get("shop", ""), ad.get("custom_cat", ""), ad.get("photos", ""))
     return ad_id
 
 
 ALLOWED_AD_FIELDS = {"title", "description", "price", "location", "photo", "thumb", "status", "note",
-                     "condition", "category", "seller_type", "shop", "custom_cat"}
+                     "condition", "category", "seller_type", "shop", "custom_cat", "photos"}
+
+
+MAX_PHOTOS = 10
+
+
+def ad_photos(ad: dict) -> list[dict]:
+    """Հայտարարության բոլոր լուսանկարները՝ [{"f": file_id, "t": thumb_id}]."""
+    if ad.get("photos"):
+        try:
+            return json.loads(ad["photos"])[:MAX_PHOTOS]
+        except ValueError:
+            pass
+    return [{"f": ad["photo"], "t": ad.get("thumb") or ad["photo"]}] if ad.get("photo") else []
+
+
+def photo_fields(photos: list[dict]) -> dict:
+    """photo/thumb/photos դաշտերը՝ լուսանկարների ցուցակից."""
+    photos = photos[:MAX_PHOTOS]
+    return {"photo": photos[0]["f"] if photos else "", "thumb": photos[0]["t"] if photos else "",
+            "photos": json.dumps(photos) if photos else ""}
 
 
 def update_ad(ad_id, **fields) -> None:

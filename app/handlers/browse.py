@@ -8,7 +8,7 @@ ctx — ցուցակի «հասցեն» կոճակներում.
 import re
 
 from .. import categories as cats
-from .. import config, db
+from .. import config, db, tg
 from ..texts import BTN, CONDITIONS, TYPE_PLURAL, TYPES, contact_label
 from ..ui import cancel_kb, category_kb, catalog_url, cut, esc, format_ad, main_menu, render, send, send_ad
 from .profile import get_profile
@@ -135,6 +135,9 @@ async def show_card(chat_id, ctx: str, index: int, msg=None):
     if str(ad["user_id"]) != str(chat_id):
         rows.append([{"text": contact_label(ad["type"]),
                       "callback_data": f"ct:{ad['id']}"}])
+    n_ph = len(db.ad_photos(ad))
+    if n_ph > 1:
+        rows.append([{"text": f"🖼 Բոլոր լուսանկարները ({n_ph})", "callback_data": f"pics:{ad['id']}"}])
     if not L.get("seller"):
         rows.append([{"text": "🏪 Խանութի բոլոր հայտարարությունները" if ad["seller_type"] == "shop" else "👤 Վաճառողի բոլոր հայտարարությունները",
                       "callback_data": f"sl:{ad['user_id']}"}])
@@ -208,6 +211,9 @@ async def start_search(chat_id, query: str):
 
 def ad_card_kb(ad: dict, viewer_id) -> dict | None:
     rows = []
+    n_ph = len(db.ad_photos(ad))
+    if n_ph > 1:
+        rows.append([{"text": f"🖼 Բոլոր լուսանկարները ({n_ph})", "callback_data": f"pics:{ad['id']}"}])
     if str(ad["user_id"]) != str(viewer_id):
         rows.append([{"text": contact_label(ad["type"]),
                       "callback_data": f"ct:{ad['id']}"}])
@@ -227,3 +233,17 @@ async def show_seller_ads(chat_id, seller_id: str, msg=None):
     if not str(seller_id).isdigit():
         return await send(chat_id, "Վաճառողը չի գտնվել։")
     return await show_card(chat_id, f"u.{seller_id}", 0, msg)
+
+
+async def send_all_photos(chat_id, ad_id: str):
+    ad = db.get_ad(ad_id)
+    if not ad or (ad["status"] != "active" and str(ad["user_id"]) != str(chat_id)):
+        return await send(chat_id, "Հայտարարությունը չի գտնվել։")
+    photos = db.ad_photos(ad)
+    if not photos:
+        return await send(chat_id, "Այս հայտարարությունը լուսանկարներ չունի։")
+    media = [{"type": "photo", "media": p["f"]} for p in photos]
+    media[0]["caption"] = f"🖼 {esc(cut(ad['title'], 200))}"
+    if len(media) == 1:
+        return await tg.call("sendPhoto", chat_id=chat_id, photo=media[0]["media"], caption=media[0]["caption"])
+    return await tg.call("sendMediaGroup", chat_id=chat_id, media=media)

@@ -99,6 +99,7 @@ def create_ad(uid, title="iPhone 13 Pro", cat="phones_mobile", photo=True):
     msg(uid, "Երևան")
     if photo:
         msg(uid, "", photo=[{"file_id": "S", "width": 90}, {"file_id": "M", "width": 320}, {"file_id": "L", "width": 1280}])
+        msg(uid, "✅ Պատրաստ է")
     else:
         msg(uid, "⏭ Բաց թողնել")
     cb(uid, "publish")
@@ -573,3 +574,43 @@ def test_admin_panel(fake):
     assert "Ադմինի վահանակ" not in fake.last_text(ALICE)
     msg(ADMIN, "⬅️ Գլխավոր մենյու")
     assert "🛠 Ադմին" in [b["text"] for r in fake.last_kb(ADMIN)["keyboard"] for b in r]
+
+
+
+def test_album_photos_do_not_break_session(fake):
+    """Ալբոմով մի քանի լուսանկար՝ սեսիան չպետք է ընդհատվի (սխալ #album)."""
+    msg(ALICE, "➕ Տեղադրել հայտարարություն")
+    cb(ALICE, "pt:person:newad")
+    cb(ALICE, "nt:rent")
+    cb(ALICE, "nc:realty_apart")
+    for t in ("3 սենյականոց բնակարան", "Արևկող, կահավորված", "ամսական 400 000 ֏", "Երևան"):
+        msg(ALICE, t)
+    start = len(fake.calls)
+    for i in range(6):  # ալբոմ՝ 6 լուսանկար
+        msg(ALICE, "", photo=[{"file_id": f"s{i}", "width": 90}, {"file_id": f"m{i}", "width": 320},
+                              {"file_id": f"L{i}", "width": 1280}], media_group_id="G1")
+    replies = [p for m, p in fake.calls[start:] if m == "sendMessage" and str(p.get("chat_id")) == str(ALICE)]
+    assert len(replies) == 1 and "ստացվեցին" in replies[0]["text"]     # մեկ պատասխան ամբողջ ալբոմի համար
+    msg(ALICE, "✅ Պատրաստ է")
+    msg(ALICE, "", photo=[{"file_id": "late", "width": 1280}], media_group_id="G1")   # ուշացած
+    msg(ALICE, "ինչ-որ տեքստ")
+    assert db.get_state(ALICE)["step"] == "confirm"                     # սեսիան պահպանված է
+    cb(ALICE, "publish")
+    ad = db.q("SELECT * FROM ads WHERE user_id=?", ALICE)[0]
+    assert ad["photo"] == "L0" and ad["thumb"] == "m0" and len(db.ad_photos(ad)) == 6
+    assert "6 լուսանկար" in fake.last_text(ADMIN) or any("6 լուսանկար" in (p.get("caption") or "") for p in fake.sent(ADMIN))
+
+    cb(ADMIN, f"mok:{ad['id']}")
+    cb(BOB, "bt:realty:rent")
+    assert f"pics:{ad['id']}" in buttons(fake.last_kb(BOB))
+    cb(BOB, f"pics:{ad['id']}")
+    group = [p for m, p in fake.calls if m == "sendMediaGroup"][-1]
+    assert len(group["media"]) == 6
+
+    # լուսանկարների փոխարինում խմբագրմամբ
+    cb(ALICE, f"ef:{ad['id']}:photo")
+    msg(ALICE, "", photo=[{"file_id": "N1", "width": 1280}])
+    msg(ALICE, "", photo=[{"file_id": "N2", "width": 1280}])
+    msg(ALICE, "✅ Պատրաստ է")
+    ad = db.get_ad(ad["id"])
+    assert [p["f"] for p in db.ad_photos(ad)] == ["N1", "N2"] and ad["photo"] == "N1"

@@ -101,6 +101,7 @@ async def catalog_api(request: Request):
             "id": a["id"], "t": a["title"], "d": (a["description"] or "")[:500], "p": a["price"], "l": a["location"],
             "c": a["category"], "ty": a["type"], "cn": a["condition"], "st": a["seller_type"], "sh": a["shop"],
             "u": str(a["user_id"]), "dt": a["created_at"], "ph": 1 if a["photo"] else 0, "cc": a.get("custom_cat") or "",
+            "pn": len(db.ad_photos(a)),
         } for a in db.active_ads()],
         "types": TYPES, "conds": CONDITIONS,
     }
@@ -112,11 +113,18 @@ async def ad_image(request: Request):
     ad = db.get_ad(request.path_params["ad_id"])
     if not ad or ad["status"] != "active" or db.is_banned(ad["user_id"]):
         return Response(status_code=404)
-    return await _image_response(ad, request.query_params.get("full") == "1")
+    try:
+        idx = int(request.query_params.get("i", "0"))
+    except ValueError:
+        idx = 0
+    return await _image_response(ad, request.query_params.get("full") == "1", idx)
 
 
-async def _image_response(ad: dict, full: bool):
-    file_id = ad["photo"] if full else (ad["thumb"] or ad["photo"])
+async def _image_response(ad: dict, full: bool, idx: int = 0):
+    photos = db.ad_photos(ad)
+    if not 0 <= idx < len(photos):
+        return Response(status_code=404)
+    file_id = photos[idx]["f"] if full else (photos[idx]["t"] or photos[idx]["f"])
     if not file_id:
         return Response(status_code=404)
     data = _img_cache.get(file_id)

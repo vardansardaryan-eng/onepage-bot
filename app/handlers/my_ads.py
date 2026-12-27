@@ -3,7 +3,7 @@ from .. import categories as cats
 from .. import config, db
 from ..texts import BTN, CONDITIONS, status_label
 from ..ui import cancel_kb, catalog_url, category_kb, edit_or_send, esc, main_menu, remove_keyboard, send, send_ad, set_markup
-from .new_ad import pick_thumb
+from .new_ad import add_photo, photos_kb
 
 EDIT_FIELDS = {
     # դաշտ: (կոճակ, կրկին մոդերացիա է պետք)
@@ -103,7 +103,9 @@ async def start_edit_field(chat_id, message_id, ad_id: str, field: str):
     db.set_state(chat_id, {"step": "edit", "ad_id": ad_id, "field": field})
     if field == "photo":
         kb = ([[{"text": BTN.REMOVE_PHOTO}]] if ad["photo"] else []) + [[{"text": BTN.CANCEL}]]
-        return await send(chat_id, "📷 Ուղարկեք նոր լուսանկարը" + (" կամ հեռացրեք ներկայիսը" if ad["photo"] else "") + "՝",
+        return await send(chat_id, f"📷 Ուղարկեք նոր լուսանկարները (մինչև {db.MAX_PHOTOS}, կարող եք միանգամից)։ "
+                                   "Դրանք կփոխարինեն ներկայիսներին։"
+                          + (f"\nԿամ սեղմեք «{BTN.REMOVE_PHOTO}»։" if ad["photo"] else ""),
                           {"keyboard": kb, "resize_keyboard": True})
     return await send(chat_id, f"{EDIT_FIELDS[field][0]}\n\nՆերկայիս արժեքը՝\n<code>{esc(ad[field])}</code>\n\nԳրեք նոր արժեքը՝",
                       cancel_kb())
@@ -150,7 +152,7 @@ async def handle_edit_input(chat_id, msg: dict, state: dict):
         db.clear_state(chat_id)
         return await main_menu(chat_id, "Հայտարարությունը չի գտնվել։")
     text = (msg.get("text") or "").strip()
-    field, thumb = state["field"], ""
+    field = state["field"]
     if field == "title":
         if not 3 <= len(text) <= 100:
             return await send(chat_id, "Անվանումը պետք է լինի 3–100 նիշ։ Փորձեք կրկին՝")
@@ -170,25 +172,26 @@ async def handle_edit_input(chat_id, msg: dict, state: dict):
         return await save_edit(chat_id, ad, "category", state.get("parent") or "other", custom=text)
     elif field == "photo":
         if msg.get("photo"):
-            text, thumb = msg["photo"][-1]["file_id"], pick_thumb(msg["photo"])
-        elif text == BTN.REMOVE_PHOTO:
-            text = ""
-        else:
-            return await send(chat_id, "Ուղարկեք լուսանկար" + (f" կամ սեղմեք «{BTN.REMOVE_PHOTO}»" if ad["photo"] else "") + "։")
+            return await add_photo(chat_id, msg, state, state)
+        if text == BTN.REMOVE_PHOTO:
+            state["photo_list"] = []
+        elif not (text == BTN.DONE and state.get("photo_list")):
+            return await send(chat_id, "Ուղարկեք լուսանկար" + (f" կամ սեղմեք «{BTN.REMOVE_PHOTO}»" if ad["photo"] else "") + "։",
+                              photos_kb(len(state.get("photo_list") or [])))
+        db.clear_state(chat_id)
+        return await save_edit(chat_id, ad, "photo", state.get("photo_list") or [])
     else:
         db.clear_state(chat_id)
         return await main_menu(chat_id, "Ընտրեք գործողություն 👇")
     db.clear_state(chat_id)
-    return await save_edit(chat_id, ad, field, text, thumb)
+    return await save_edit(chat_id, ad, field, text)
 
 
-async def save_edit(chat_id, ad: dict, field: str, value: str, thumb: str = "", custom: str = ""):
+async def save_edit(chat_id, ad: dict, field: str, value, custom: str = ""):
     """Բովանդակության փոփոխությունը (անվանում, նկարագրություն, բաժին, լուսանկար) կրկին
     ուղարկվում է մոդերացիայի, եթե այն միացված է։ Գինը, վայրը և վիճակը փոխվում են անմիջապես։"""
     from .moderation import notify_admins
-    fields = {field: value}
-    if field == "photo":
-        fields["thumb"] = thumb
+    fields = db.photo_fields(value) if field == "photo" else {field: value}
     if field == "category":
         fields["custom_cat"] = custom  # ցանկից ընտրելիս ձեռքով գրվածը մաքրվում է
     needs_mod = EDIT_FIELDS[field][1] and bool(config.ADMIN_IDS) and not config.is_admin(chat_id)

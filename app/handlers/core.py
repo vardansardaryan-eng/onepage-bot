@@ -190,6 +190,14 @@ async def handle_message(msg: dict) -> None:
         return await new_ad.on_custom_text(chat_id, text, state)
     if step in ("title", "desc", "price", "location", "photo"):
         return await new_ad.on_text_step(chat_id, msg, state)
+    if step == "confirm":
+        if msg.get("photo"):
+            return  # ալբոմի ուշացած լուսանկար՝ անտեսել, սեսիան չընդհատել
+        return await send(chat_id, "☝️ Սեղմեք «✅ Հրապարակել» կամ «❌ Չեղարկել» վերևի նախադիտման տակ։")
+    if step in ("type", "category", "condition", "profile_type"):
+        if msg.get("photo"):
+            return
+        return await send(chat_id, "☝️ Ընտրեք վերևի կոճակներից մեկը կամ սեղմեք «❌ Չեղարկել»։")
     if step == "contact":
         return await relay.relay_to_seller(chat_id, msg, state)
     if step == "reply":
@@ -289,6 +297,8 @@ async def handle_callback(cq: dict) -> None:
         return await browse.show_seller_ads(chat_id, a1)
     if action == "noop":
         return
+    if action == "pics":
+        return await browse.send_all_photos(chat_id, a1)
 
     # ---- Կապ ----
     if action == "ct":
