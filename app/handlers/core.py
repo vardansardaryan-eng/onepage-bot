@@ -33,7 +33,7 @@ def help_text() -> str:
     return ("<b>Ինչպես օգտվել բոտից</b>\n\n"
             "➕ <b>Տեղադրել հայտարարություն</b> — ընտրեք՝ վաճառե՞լ եք ուզում, թե՞ գնել, ապա բաժինը, վերնագիրը, "
             "նկարագրությունը, գինը, վայրը և լուսանկարը։\n\n"
-            "📰 <b>Դիտել</b> — թերթեք հայտարարություններն ըստ բաժնի կամ բացեք 🗂 կատալոգը։ «📞 Կապվել» կոճակով "
+            "📰 <b>Դիտել</b> — թերթեք հայտարարություններն ըստ բաժնի կամ բացեք 🗂 կատալոգը։ «📩 Կապվել» կոճակով "
             "գրեք հեղինակին․ բոտը կփոխանցի ձեր հաղորդագրությունը։\n\n"
             "🔎 <b>Որոնել</b> — գտեք ըստ բանալի բառի (վերնագիր, նկարագրություն, վայր)։ Կարող եք նաև գրել՝ "
             "<code>/search iPhone 13</code>\n\n"
@@ -145,6 +145,9 @@ async def handle_message(msg: dict) -> None:
         db.clear_state(chat_id)
         await points.handle_referral(msg["from"], text[8:].strip(), is_new)
         return await main_menu(chat_id, WELCOME_TEXT)
+    if text.startswith("/start c_"):  # Mini App-ից՝ անմիջապես կապ հեղինակի հետ
+        db.clear_state(chat_id)
+        return await relay.start_contact(chat_id, text[9:].strip())
     if text.startswith("/start ad_"):
         db.clear_state(chat_id)
         await main_menu(chat_id, "🗂 Կատալոգից ընտրված հայտարարությունը՝")

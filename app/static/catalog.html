@@ -315,7 +315,8 @@ function openAd(id) {
   const dd = a.dt ? new Date(a.dt) : null;
   const pad = function (n) { return (n < 10 ? '0' : '') + n; };
   const date = dd ? pad(dd.getDate()) + '.' + pad(dd.getMonth() + 1) + '.' + dd.getFullYear() : '';
-  const link = 'https://t.me/' + DATA.bot + '?start=ad_' + encodeURIComponent(a.id);
+  // c_<id>՝ բոտը անմիջապես բացում է «գրեք հաղորդագրությունը հեղինակին» քայլը
+  const link = 'https://t.me/' + DATA.bot + '?start=c_' + encodeURIComponent(a.id);
   $('panel').innerHTML =
     '<button class="close" type="button" id="closebtn">✕</button>' +
     (a.ph ? '<div class="img loading" id="bigimg"></div>' : '') +
@@ -331,12 +332,16 @@ function openAd(id) {
       '<div class="desc">' + esc(a.d) + '</div>' +
       '<div class="row">🆔 ' + esc(a.id) + (date ? ' · 📅 ' + esc(date) : '') + '</div>' +
     '</div>' +
-    '<a class="btn" id="contactbtn" href="' + link + '" target="_blank">📞 Կապվել ' + (CONTACT[a.ty] || 'հեղինակի') + ' հետ (բոտում)</a>' +
+    '<a class="btn" id="contactbtn" href="' + link + '" target="_blank">📩 Կապվել ' + (CONTACT[a.ty] || 'հեղինակի') + ' հետ</a>' +
     '<button class="btn sec" type="button" id="sellerbtn">' + (a.st === 'shop' ? '🏪 Խանութի բոլոր հայտարարությունները' : '👤 Վաճառողի բոլոր հայտարարությունները') + '</button>';
   $('sheet').hidden = false;
   $('closebtn').onclick = closeAd;
   $('contactbtn').onclick = function (e) {
-    if (TG && TG.openTelegramLink && TG.initData) { e.preventDefault(); TG.openTelegramLink(link); }
+    if (TG && TG.openTelegramLink && TG.initData) {
+      e.preventDefault();
+      TG.openTelegramLink(link);               // բացում է բոտի չաթը՝ կապի քայլով
+      setTimeout(function () { try { TG.close(); } catch (err) {} }, 150);  // և փակում է Mini App-ը
+    }
   };
   $('sellerbtn').onclick = function () {
     const label = a.st === 'shop' && a.sh ? '🏪 ' + a.sh : '👤 Վաճառողի հայտարարությունները';

@@ -73,8 +73,8 @@ RENT_TYPES = {"rent", "rentw"}
 
 
 def contact_label(ad_type: str) -> str:
-    return {"sell": "📞 Կապվել վաճառողի հետ", "buy": "📞 Կապվել գնորդի հետ",
-            "rent": "📞 Կապվել վարձատուի հետ", "rentw": "📞 Կապվել հեղինակի հետ"}.get(ad_type, "📞 Կապվել")
+    return {"sell": "📩 Կապվել վաճառողի հետ", "buy": "📩 Կապվել գնորդի հետ",
+            "rent": "📩 Կապվել վարձատուի հետ", "rentw": "📩 Կապվել հեղինակի հետ"}.get(ad_type, "📩 Կապվել")
 
 CONDITIONS = {
     "new": "🆕 Նոր",

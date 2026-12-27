@@ -22,7 +22,7 @@ def _style_for(btn: dict) -> str | None:
     data = btn.get("callback_data", "")
     if text in DANGER_TEXT or text.startswith(("❌", "🗑", "⛔")) or data.startswith(DANGER_DATA):
         return "danger"
-    if text in SUCCESS_TEXT or text.startswith(("✅", "📞", "➕")) or data.startswith(SUCCESS_DATA):
+    if text in SUCCESS_TEXT or text.startswith(("✅", "📞", "📩", "➕")) or data.startswith(SUCCESS_DATA):
         return "success"
     if text in PRIMARY_TEXT or btn.get("web_app") or text.startswith(("🗂", "✏️")) or data.startswith(PRIMARY_DATA):
         return "primary"

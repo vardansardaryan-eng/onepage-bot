@@ -614,3 +614,12 @@ def test_album_photos_do_not_break_session(fake):
     msg(ALICE, "✅ Պատրաստ է")
     ad = db.get_ad(ad["id"])
     assert [p["f"] for p in db.ad_photos(ad)] == ["N1", "N2"] and ad["photo"] == "N1"
+
+
+def test_contact_deep_link_from_mini_app(fake):
+    ad = create_ad(ADMIN, "Քոթեջ Լոռիում", "realty_house", photo=False)
+    msg(BOB, f"/start c_{ad['id']}")
+    assert db.get_state(BOB) == {"step": "contact", "ad_id": ad["id"]}
+    assert "Գրեք ձեր հաղորդագրությունը" in fake.last_text(BOB)
+    msg(BOB, "Բարև, ազատ է՞ հունվարի 5-ին")
+    assert "Նոր հաղորդագրություն" in fake.last_text(ADMIN)
