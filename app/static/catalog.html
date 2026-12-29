@@ -264,6 +264,22 @@ function filtered() {
   return list;
 }
 
+// Սլայդների ինքնաշխատ թերթում․ 3 վ-ը մեկ մեկ սալիկ առաջ, վերջում՝ սկիզբ։
+// Մատով դիպչելիս կանգնում է 8 վ-ով։
+let autoT = null, pauseUntil = 0;
+function startAutoSlide() {
+  const el = $('cats');
+  if (autoT || !el) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const pause = function () { pauseUntil = Date.now() + 8000; };
+  ['touchstart', 'pointerdown', 'wheel'].forEach(function (ev) { el.addEventListener(ev, pause, { passive: true }); });
+  autoT = setInterval(function () {
+    if (Date.now() < pauseUntil || document.hidden || el.offsetParent === null) return;
+    const step = 132, max = el.scrollWidth - el.clientWidth;
+    if (max <= 0) return;
+    el.scrollTo({ left: el.scrollLeft >= max - 4 ? 0 : Math.min(el.scrollLeft + step, max), behavior: 'smooth' });
+  }, 3000);
+}
 function renderChips() {
   const pool = DATA.ads.filter(function (a) { return baseFilter(a, true); });
   const counts = { all: pool.length };
@@ -281,6 +297,7 @@ function renderChips() {
     catsEl.dataset.intro = '1'; catsEl.classList.add('intro');
     setTimeout(function () { catsEl.classList.remove('intro'); }, 1800);
   }
+  startAutoSlide();
   const onEl = catsEl.querySelector('.tile.on');
   if (onEl && S.cat !== 'all') onEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
