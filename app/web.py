@@ -89,7 +89,7 @@ async def webhook(request: Request):
 
 
 async def catalog_page(request: Request):
-    return FileResponse(STATIC / "catalog.html", headers={"Cache-Control": "no-cache"})
+    return FileResponse(STATIC / "catalog.html", headers={"Cache-Control": "no-store, max-age=0"})
 
 
 async def catalog_api(request: Request):
