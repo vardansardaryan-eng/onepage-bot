@@ -52,7 +52,19 @@
   .tile .ct { position: absolute; z-index: 1; color: #fff; -webkit-text-fill-color: #fff; left: 9px; top: 9px; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.22);
               padding: 1px 7px; border-radius: 8px; }
   .tile.on { outline: 3px solid var(--accent); outline-offset: 2px; transform: scale(.96); }
-  .tile.empty .ct { opacity: .6; }  /* դատարկ բաժին՝ միայն քանակն է գունաթափ, անունը միշտ պարզ է */
+  .tile.empty .ct { opacity: .6; }
+  /* Անիմացիաներ */
+  @keyframes tileIn { from { opacity: 0; transform: translateX(40px) scale(.9); } to { opacity: 1; transform: none; } }
+  @keyframes emFloat { 0%,100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(-3deg) translateY(-5px); } }
+  @keyframes shine { 0% { left: -60%; } 18%,100% { left: 130%; } }
+  .tiles.intro .tile { animation: tileIn .5s cubic-bezier(.2,.8,.3,1.2) both; animation-delay: calc(var(--i) * 60ms); }
+  .tile .em { animation: emFloat 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * -400ms); }
+  .tile::before { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; z-index: 2; pointer-events: none;
+                  background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg);
+                  animation: shine 6s ease-in-out infinite; animation-delay: calc(var(--i) * 250ms + 1s); }
+  .tile:active { transform: scale(.92); transition: transform .08s; }
+  .tile.on .em { animation: emFloat 1.4s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .tile, .tile .em, .tile::before, .tiles.intro .tile { animation: none !important; } }  /* դատարկ բաժին՝ միայն քանակն է գունաթափ, անունը միշտ պարզ է */
   .chip { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; background: var(--chip); color: var(--text);
           border: 0; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
   .chip.on { background: var(--accent); color: var(--accent-text); }
@@ -263,7 +275,14 @@ function renderChips() {
   const tops = DATA.cats.filter(function (c) { return !c.parent; });
   let html = tile('all', '🗂 Բոլորը', counts.all, S.cat === 'all', 0);
   tops.forEach(function (c, i) { html += tile(c.id, c.name, counts[c.id] || 0, S.cat === c.id, i + 1); });
-  $('cats').innerHTML = html;
+  const catsEl = $('cats');
+  catsEl.innerHTML = html;
+  if (!catsEl.dataset.intro) {           // մուտքի անիմացիան՝ միայն առաջին անգամ
+    catsEl.dataset.intro = '1'; catsEl.classList.add('intro');
+    setTimeout(function () { catsEl.classList.remove('intro'); }, 1800);
+  }
+  const onEl = catsEl.querySelector('.tile.on');
+  if (onEl && S.cat !== 'all') onEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
   const subs = DATA.cats.filter(function (c) { return c.parent && c.parent === S.cat; });
   if (subs.length) {
@@ -286,7 +305,7 @@ function splitEmoji(name) {
 function tile(id, name, n, on, i) {
   const c = TILE_COLORS[i % TILE_COLORS.length], p = splitEmoji(name);
   return '<button class="tile' + (on ? ' on' : '') + (n ? '' : ' empty') + '" data-kind="cat" data-id="' + esc(id) +
-    '" style="--c1:' + c[0] + ';--c2:' + c[1] + '"><span class="ct">' + n + '</span><span class="em">' + p[0] +
+    '" style="--i:' + i + ';--c1:' + c[0] + ';--c2:' + c[1] + '"><span class="ct">' + n + '</span><span class="em">' + p[0] +
     '</span><span class="nm">' + esc(p[1]) + '</span></button>';
 }
 function chip(id, name, n, on, kind) {
